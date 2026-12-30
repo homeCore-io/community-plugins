@@ -1,0 +1,52 @@
+name: Report a plugin
+description: Something is wrong with a plugin listed in the community store
+title: "Report: "
+labels: ["report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this for a plugin that breaks the store's [rules](https://store.homecore.io/rules/index.html): it harms the people who install it, passes itself off as something it is not, or its listing is not honest.
+
+        A plugin that simply has a bug belongs with its author: use the contact on the plugin's page.
+
+        This issue is public. For something that should not be public yet, such as a security problem being exploited, open a private security advisory on this repo instead.
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin id
+      description: As shown on the plugin's page
+      placeholder: plugin.example
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version you saw it in. Leave blank if it is about the whole plugin
+      placeholder: 0.1.0
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is wrong
+      options:
+        - It harms the people who install it
+        - It does something its listing does not say
+        - It passes itself off as homeCore's own, or as another plugin
+        - Its listing is not honest (source, license, description)
+        - Its repo was deleted, made private or taken over
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What you found
+      description: What it does, and how you know. Links to the code or a way to see it happen help most
+    validations:
+      required: true
+  - type: textarea
+    id: house
+    attributes:
+      label: Where you saw it
+      description: homeCore version, and how the plugin was installed. Leave out anything private about your house

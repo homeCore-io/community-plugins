@@ -1,0 +1,9 @@
+# A closed source plugin. The repo is still public: it holds the releases.
+# `license` is optional here; say what terms apply if you want to.
+id          = "plugin.enphase"
+name        = "Enphase"
+description = "Solar production and battery state from an Envoy."
+category    = "Energy"
+repo        = "solarfan/hc-enphase"
+source      = "closed"
+contact     = "support@solarfan.example"

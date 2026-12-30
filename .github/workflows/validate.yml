@@ -1,0 +1,72 @@
+name: Check registrations
+
+# Runs on every pull request, from a fork too. It holds no secret and its
+# token can only read, so the pull request's own copy of the scripts can do no
+# harm here. Never change this to `pull_request_target`: that would run a
+# stranger's code with this repo's write token and secrets.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+
+      # A registration is one file. A pull request that adds a plugin and also
+      # touches the scripts or workflows could change the very checks that are
+      # about to pass it, so the two never travel together.
+      - name: A registration changes nothing but plugins/
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          in_plugins="$(git diff --name-only "origin/${BASE_REF}...HEAD" -- plugins/ | wc -l)"
+          elsewhere="$(git diff --name-only "origin/${BASE_REF}...HEAD" -- . ':(exclude)plugins/' | wc -l)"
+          if [ "$in_plugins" -gt 0 ] && [ "$elsewhere" -gt 0 ]; then
+            echo "::error::This pull request changes plugins/ and ${elsewhere} file(s) outside it. A registration adds or changes one file in plugins/ and nothing else. Open a second pull request for the rest."
+            exit 1
+          fi
+
+      - name: Tests
+        run: python -m unittest discover -s tests -t tests
+
+      # The ids homeCore's own registry has, which no community plugin may take.
+      - name: Fetch the official registry's index
+        run: |
+          curl -fsSL --max-time 30 --retry 2 \
+            https://homeCore-io.github.io/registry/index.json -o "$RUNNER_TEMP/official-index.json"
+
+      - name: Check every registration
+        run: |
+          python scripts/validate.py \
+            --official "$RUNNER_TEMP/official-index.json" \
+            --index public/index.json
+
+      # Only the files this pull request adds or changes: is the repo public,
+      # and does it have a release in package shape? Reads GitHub's public API
+      # with the read-only token; nothing is downloaded or run.
+      - name: Check the changed registrations' repos on GitHub
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git diff -z --name-only --diff-filter=AMR "origin/${BASE_REF}...HEAD" -- plugins/ \
+            | xargs -0 -r python scripts/validate.py \
+                --official "$RUNNER_TEMP/official-index.json" --index public/index.json \
+                --check-repo --only

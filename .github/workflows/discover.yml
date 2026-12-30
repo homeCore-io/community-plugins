@@ -1,0 +1,131 @@
+name: List new releases
+
+# Once an hour: look at every registered repo's releases, list what is new,
+# sign the index and hand the site to pages.yml. Also when a registration is
+# merged, so a new plugin shows up in minutes, and by hand.
+#
+# Two jobs, on purpose. `find` reads what authors published: it has a
+# read-only token and no secret. `publish` holds the signing key and the write
+# token, never touches the network beyond this repo, and reads only the small
+# file `find` wrote, which it checks again.
+#
+# GitHub turns a schedule off in a repo that has had no commit for 60 days. If
+# listing stops, look at Actions first and turn this workflow back on.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+    paths: ['plugins/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time. A run that arrives while one is going waits; a third
+# replaces the waiting one, which loses nothing: each run looks at everything.
+concurrency:
+  group: discover
+  cancel-in-progress: false
+
+jobs:
+  find:
+    name: Read the registered repos
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - name: Find new releases
+        env:
+          # Only to read GitHub's public API without its anonymous limit. It
+          # is never sent with a download.
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/discover.py --find-only "$RUNNER_TEMP/found.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: found
+          path: ${{ runner.temp }}/found.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Sign and commit the index
+    needs: find
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      # To start pages.yml.
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - run: pip install --quiet cryptography
+      - uses: actions/download-artifact@v8
+        with:
+          name: found
+          path: ${{ runner.temp }}/found
+
+      - name: List, sign and commit
+        id: write
+        env:
+          COMMUNITY_STORE_SECRET_KEY: ${{ secrets.COMMUNITY_STORE_SECRET_KEY }}
+          FOUND: ${{ runner.temp }}/found/found.json
+        run: |
+          set -euo pipefail
+          if [ -z "${COMMUNITY_STORE_SECRET_KEY}" ]; then
+            echo "::error::The COMMUNITY_STORE_SECRET_KEY secret is not set, so the index cannot be signed and nothing was listed. Finish the first setup in the README (key, secret, pubkey.txt), then run this workflow again."
+            exit 1
+          fi
+          git config user.name  "homecore-community-store[bot]"
+          git config user.email "community-store@users.noreply.github.com"
+
+          # Put what was found into the index as it is now, sign, and push. If
+          # someone else pushed in between (a withdrawal, a merged
+          # registration), drop this attempt, take their index and apply again:
+          # applying is safe to repeat, and never undoes a withdrawal.
+          for attempt in 1 2 3 4 5; do
+            python scripts/discover.py --apply "$FOUND"
+            # Sign the exact bytes just written.
+            python scripts/sign.py public/index.json
+
+            git add public/index.json public/index.json.sig public/status.json
+            if git diff --cached --quiet; then
+              echo "Nothing new: the index and the status are as they were."
+              echo "changed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            git commit -q -m "store: list new releases"
+            if git push -q; then
+              echo "changed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::notice::push rejected (attempt ${attempt}); applying onto the current index again"
+            git reset -q --hard HEAD~1
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            sleep $(( attempt * 3 ))
+          done
+          echo "::error::The index could not be pushed after 5 attempts: something else keeps pushing first. Nothing was lost; run this workflow again."
+          exit 1
+
+      # pages.yml builds the site and deploys. A push made with the workflow's
+      # own token doesn't start another workflow (GitHub's guard against
+      # loops), but a dispatch does.
+      - name: Hand the deploy to pages.yml
+        if: steps.write.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

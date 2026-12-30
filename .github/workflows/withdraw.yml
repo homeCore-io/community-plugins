@@ -1,0 +1,88 @@
+# Mark one version of a plugin, or a whole plugin, withdrawn.
+#
+# By hand, and only says what would happen unless `apply` is ticked. The entry
+# stays in the index, flagged with the reason and the date: the site shows it,
+# homeCore no longer installs it and tells the houses that have it. A
+# withdrawn plugin gets no new versions. See RULES.md for when to use it.
+name: Withdraw a version or a plugin
+on:
+  workflow_dispatch:
+    inputs:
+      plugin_id: { description: 'Plugin id, such as plugin.shelly', required: true }
+      version: { description: 'One version, such as 0.3.0. Blank: the whole plugin', default: '' }
+      reason: { description: 'Why, in one line. People who have the plugin read this', default: '' }
+      restore: { description: 'Undo a withdrawal made by mistake (no reason needed)', type: boolean, default: false }
+      apply: { description: 'Write it (off: only say what would happen)', type: boolean, default: false }
+permissions:
+  contents: write
+  # To start pages.yml.
+  actions: write
+jobs:
+  withdraw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.15'
+      - run: pip install --quiet cryptography
+
+      # What a person typed arrives through the environment, never spliced
+      # into the script: a quote in a reason must stay a quote.
+      - name: Put the request together
+        id: req
+        env:
+          PLUGIN_ID: ${{ inputs.plugin_id }}
+          VERSION: ${{ inputs.version }}
+          REASON: ${{ inputs.reason }}
+          RESTORE: ${{ inputs.restore }}
+        run: |
+          set -euo pipefail
+          args=(public/index.json "$PLUGIN_ID")
+          [ -z "$VERSION" ] || args+=(--version "$VERSION")
+          if [ "$RESTORE" = "true" ]; then args+=(--restore); else args+=(--reason "$REASON"); fi
+          printf '%s\0' "${args[@]}" > "$RUNNER_TEMP/withdraw-args"
+
+      - name: What would happen
+        run: xargs -0 -a "$RUNNER_TEMP/withdraw-args" python scripts/withdraw.py --dry-run
+
+      - name: Withdraw, sign and commit
+        id: write
+        if: ${{ inputs.apply }}
+        env:
+          PLUGIN_ID: ${{ inputs.plugin_id }}
+          VERSION: ${{ inputs.version }}
+          RESTORE: ${{ inputs.restore }}
+          COMMUNITY_STORE_SECRET_KEY: ${{ secrets.COMMUNITY_STORE_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          git config user.name  "homecore-community-store[bot]"
+          git config user.email "community-store@users.noreply.github.com"
+          verb="withdraw"; [ "$RESTORE" != "true" ] || verb="restore"
+          for attempt in 1 2 3 4 5; do
+            xargs -0 -a "$RUNNER_TEMP/withdraw-args" python scripts/withdraw.py
+            python scripts/sign.py public/index.json
+            git add public/index.json public/index.json.sig
+            git commit -q -m "store: ${verb} ${PLUGIN_ID} ${VERSION}"
+            if git push -q; then
+              echo "changed=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::notice::push rejected (attempt ${attempt}); doing it again on the current index"
+            git reset -q --hard HEAD~1
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            sleep $(( attempt * 3 ))
+          done
+          echo "::error::The index could not be pushed after 5 attempts. Nothing was changed; run this again."
+          exit 1
+
+      # A push made with the workflow's own token doesn't start pages.yml.
+      - name: Hand the deploy to pages.yml
+        if: ${{ inputs.apply && steps.write.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

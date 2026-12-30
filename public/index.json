@@ -1,0 +1,10 @@
+{
+  "schema": "1",
+  "store": {
+    "id": "community",
+    "name": "homeCore community store",
+    "url": "https://store.homecore.io",
+    "key_id": "community-1"
+  },
+  "plugins": []
+}

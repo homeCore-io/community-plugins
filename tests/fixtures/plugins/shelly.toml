@@ -1,0 +1,8 @@
+id          = "plugin.shelly"
+name        = "Shelly Dimmer"
+description = "Shelly Dimmer Gen3 on your network, with changes made at the wall."
+category    = "Lighting"
+repo        = "dana/hc-shelly"
+source      = "open"
+license     = "MIT"
+contact     = "https://github.com/dana/hc-shelly/issues"

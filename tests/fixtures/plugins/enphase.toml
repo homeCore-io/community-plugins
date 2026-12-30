@@ -1,0 +1,7 @@
+id          = "plugin.enphase"
+name        = "Enphase"
+description = "Solar production and battery state from an Envoy."
+category    = "Energy"
+repo        = "solarfan/hc-enphase"
+source      = "closed"
+contact     = "support@solarfan.example"

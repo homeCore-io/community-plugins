@@ -1,0 +1,17 @@
+# The private signing key is what makes a house accept this store. It lives
+# ONLY in the COMMUNITY_STORE_SECRET_KEY GitHub Actions secret, never on disk
+# in the repo.
+*.key
+*.pem
+*seed*
+community-store-signing-key*
+__pycache__/
+
+# The site's pages are built from the index by pages.yml at every deploy
+# (scripts/build_site.py). Only the data is committed: index.json,
+# index.json.sig, status.json, pubkey.txt and CNAME.
+/public/index.html
+/public/plugin/
+/public/list-your-plugin/
+/public/rules/
+/public/status/

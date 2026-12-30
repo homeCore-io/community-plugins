@@ -1,0 +1,145 @@
+{
+  "schema": "1",
+  "plugins": [
+    {
+      "id": "plugin.hue",
+      "name": "Hue",
+      "description": "Philips Hue lights, groups and scenes, via the Hue bridge",
+      "category": "Lighting",
+      "versions": [
+        {
+          "version": "0.2.8",
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/homeCore/releases/download/hc-hue-v0.2.8/plugin.hue-0.2.8-linux-x86_64.tar.zst",
+              "sha256": "3e68398b23c06a623be74811161049a91f7115da300c76dffca1c89f0a9ddaf6",
+              "key_id": "prod-1",
+              "size": 4328784
+            }
+          ]
+        },
+        {
+          "version": "0.2.9",
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/homeCore/releases/download/hc-hue-v0.2.9/plugin.hue-0.2.9-linux-x86_64.tar.zst",
+              "sha256": "ca9822d01a1049f21ec0cc22e1b7fed347d8e758aeeac70f6f283fb87b385dc5",
+              "key_id": "prod-1",
+              "size": 4344101
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plugin.mcp",
+      "name": "Assistant",
+      "description": "A chat in homeCore: ask about the house and set up automations, using Claude",
+      "category": "Tools",
+      "versions": [
+        {
+          "version": "0.1.3",
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "aarch64",
+              "url": "https://github.com/homeCore-io/hc-mcp/releases/download/v0.1.3/plugin.mcp-0.1.3-python-cp312-manylinux_2_28-aarch64.tar.zst",
+              "sha256": "ac7e69467996b25bd49016f1ecf27c5a357c6aeaa3f1053e8cec8d4ec1ac90db",
+              "key_id": "prod-1",
+              "size": 12617898,
+              "runtime": "python",
+              "abi": "cp312-manylinux_2_28"
+            },
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/hc-mcp/releases/download/v0.1.3/plugin.mcp-0.1.3-python-cp312-manylinux_2_28-x86_64.tar.zst",
+              "sha256": "26a1a6943a07ad4703fde4e6cecd9923d7167741156d96ba4fe58c6869604286",
+              "key_id": "prod-1",
+              "size": 12757205,
+              "runtime": "python",
+              "abi": "cp312-manylinux_2_28"
+            }
+          ]
+        },
+        {
+          "version": "0.1.4",
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "aarch64",
+              "url": "https://github.com/homeCore-io/hc-mcp/releases/download/v0.1.4/plugin.mcp-0.1.4-python-cp312-manylinux_2_28-aarch64.tar.zst",
+              "sha256": "52c288ae36e633ce4886dc00596b73f16e6a277f78f18507aa2967c966188293",
+              "key_id": "prod-1",
+              "size": 12602601,
+              "runtime": "python",
+              "abi": "cp312-manylinux_2_28"
+            },
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/hc-mcp/releases/download/v0.1.4/plugin.mcp-0.1.4-python-cp312-manylinux_2_28-x86_64.tar.zst",
+              "sha256": "18e285a6bfb9e27645c0646ff11dea38f5bc3f16230b8f222d8b40fb868f2e86",
+              "key_id": "prod-1",
+              "size": 12758081,
+              "runtime": "python",
+              "abi": "cp312-manylinux_2_28"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plugin.wled",
+      "name": "WLED",
+      "description": "WLED LED controllers, discovered on the network over mDNS",
+      "category": "Lighting",
+      "versions": [
+        {
+          "version": "0.1.25",
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/homeCore/releases/download/hc-wled-v0.1.25/plugin.wled-0.1.25-linux-x86_64.tar.zst",
+              "sha256": "1c90ec443cb197ddd77f7398cd59db8131e1d51eb9f75570b0337ad24ae01524",
+              "key_id": "prod-1",
+              "size": 4591290
+            }
+          ]
+        },
+        {
+          "version": "0.1.26",
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/homeCore/releases/download/hc-wled-v0.1.26/plugin.wled-0.1.26-linux-x86_64.tar.zst",
+              "sha256": "7dee79d47527b3e34aac7c8b2b23cc7dc2a738a45339db1e6d53027a430f8c0f",
+              "key_id": "prod-1",
+              "size": 4608357
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "interpreters": [
+    {
+      "kind": "python",
+      "version": "3.12.16",
+      "abi": "cp312",
+      "os": "linux",
+      "arch": "x86_64",
+      "url": "https://github.com/homeCore-io/interpreters/releases/download/python-3.12.16/python-3.12.16-linux-x86_64.tar.zst",
+      "sha256": "21176993d1fa9bea9a7edd5f6f19de621b615c580be47298e688f98be1aa4cfa",
+      "size": 13275385,
+      "key_id": "prod-1",
+      "upstream": "20261110"
+    }
+  ]
+}
