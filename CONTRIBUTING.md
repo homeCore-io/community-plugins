@@ -231,7 +231,7 @@ contact     = "https://github.com/dana/hc-shelly/issues"
 - `repo`: `owner/name` of the GitHub repo that holds the releases.
 - `source`: `open` when anyone can read the code in that repo, else `closed`.
   Open source is preferred and shown on your listing; closed source is
-  allowed and labelled.
+  allowed and labeled.
 - `license`: required when the source is open. Its SPDX name, such as `MIT`
   or `Apache-2.0`.
 - `contact`: where people reach you: an `https://` address or an email

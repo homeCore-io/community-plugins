@@ -560,7 +560,7 @@ def list_page(contributing):
     body = (
         '<div class="cols"><div class="half"><h1 class="h2">List your plugin</h1>'
         f"{steps}"
-        '<p class="cap">Open source is preferred and shown on your listing. Closed source is allowed and labelled.</p></div>'
+        '<p class="cap">Open source is preferred and shown on your listing. Closed source is allowed and labeled.</p></div>'
         f'<div class="half"><p class="lab">plugins/shelly.toml</p><pre>{e(EXAMPLE)}</pre>'
         '<p class="cap">The whole registration. Each step is written out below.</p></div></div>'
         f'<hr class="rule"><div class="prose">{markdown(rest, "../")}</div>'
