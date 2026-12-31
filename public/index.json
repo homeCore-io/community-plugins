@@ -10,15 +10,15 @@
     "artifact_hosts": [
       "github.com"
     ],
-    "serial": 2,
-    "generated": "2026-12-31T15:30:20Z"
+    "serial": 3,
+    "generated": "2026-12-31T16:01:07Z"
   },
   "plugins": [
     {
       "id": "plugin.example",
       "name": "Example plugin",
       "description": "Make-believe lights, to see how a community plugin is installed and contained.",
-      "category": "Other",
+      "category": "Lighting",
       "versions": [
         {
           "version": "0.1.0",
