@@ -57,8 +57,9 @@ devices  = []                # device files it opens, such as "/dev/ttyUSB0"
 listen   = []                # TCP ports it listens on
 ```
 
-The workflow is a draft and has not been run yet. Until it has, or for
-Node.js and Python plugins, write the manifest in your own release job:
+[homeCore-io/hc-example-plugin](https://github.com/homeCore-io/hc-example-plugin)
+is a small plugin released this way, to copy from. If you release another
+way, write the manifest in your own release job:
 
 ```json
 {
