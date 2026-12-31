@@ -1,0 +1,8 @@
+id          = "plugin.example-node"
+name        = "Example plugin (Node.js)"
+description = "Make-believe lights, to see how a Node.js community plugin is installed and contained."
+category    = "Lighting"
+repo        = "homeCore-io/hc-example-plugin-node"
+source      = "open"
+license     = "MIT OR Apache-2.0"
+contact     = "https://github.com/homeCore-io/hc-example-plugin-node/issues"
