@@ -213,10 +213,13 @@ runs hourly and fails, saying why, until the key is in place.
    domain = `plugins.homecore.io` (it matches `public/CNAME`), wait for the
    check, and tick **Enforce HTTPS**. Verify the domain for the organization
    (Organization → Settings → Pages) so nobody else can claim it.
-6. **Protect `main`.** Require a pull request and the "Check registrations"
-   check to pass. Leave "Allow GitHub Actions to create and approve pull
-   requests" off. The workflows push the index to `main` themselves: allow
-   that for the Actions bot in the ruleset, or the hourly run cannot commit.
+6. **Protect `main`.** A ruleset blocks force pushes and deleting the branch.
+   It cannot also require a pull request: the workflows push the index to
+   `main` with the Actions token, and GitHub does not let that token bypass a
+   ruleset. People outside the organization can only open pull requests
+   anyway, and "Check registrations" runs on each. To require a pull request
+   from maintainers too, the index push would need a deploy key of its own.
+   Leave "Allow GitHub Actions to create and approve pull requests" off.
 7. **First run.** Actions → "List new releases" → Run workflow. It signs the
    empty index and starts "Deploy the site to Pages".
 8. **Check.** `https://plugins.homecore.io/index.json`, `/index.json.sig` and
