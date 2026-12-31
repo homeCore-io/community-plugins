@@ -82,7 +82,7 @@ class Site(unittest.TestCase):
             self.assertIn(text, browse)
         one = pages["plugin/shelly/index.html"]
         sha = store.plugin_entry(index, SHELLY)["versions"][0]["artifacts"][0]["sha256"]
-        for text in ("Not made or reviewed by homeCore.", "needs homeCore 0.3.26", sha, "github.com/dana/hc-shelly",
+        for text in ("Listed by its author, not reviewed, tested or vouched for by homeCore.", "needs homeCore 0.3.26", sha, "github.com/dana/hc-shelly",
                      "MIT", "plugin.shelly", "Dec 30, 2026", "/dev/ttyUSB0", "Listens on port 8765", "Report this plugin",
                      "https://github.com/homeCore-io/community-plugins/issues/new?template=report.yml&amp;title=Report%3A+plugin.shelly&amp;plugin=plugin.shelly"):
             self.assertIn(text, one)

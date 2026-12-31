@@ -438,7 +438,7 @@ def plugin_page(p):
         f'<div><h1 class="h2">{e(p.get("name", ""))}</h1><div class="cap">{e(byline(p))}</div></div></div>'
         f'<p class="lede">{e(p.get("description", ""))}</p>'
         f"{banner}"
-        '<p class="notice"><b>Not made or reviewed by homeCore.</b> Read the source or trust the author before you install it. '
+        '<p class="notice"><b>Listed by its author, not reviewed, tested or vouched for by homeCore.</b> Read the source or trust the author before you install it. '
         "By default homeCore keeps it to its own folder.</p>"
         '<p class="lab">Versions</p>'
         f'<div class="box">{"".join(version_row(v) for v in versions) or "<p class=\"ver cap\">No version is listed yet.</p>"}</div>'
