@@ -125,7 +125,7 @@ def main(argv=None):
     if args.dry_run:
         print(f"would: {said}")
         return 0
-    store.save_json(args.path, index)
+    store.save_index(args.path, index)
     print(said)
     return 0
 

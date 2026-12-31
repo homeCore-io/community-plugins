@@ -1013,7 +1013,7 @@ def main(argv=None):
     names = {n[:-5] for n in os.listdir(args.plugins) if n.endswith(".toml")} if os.path.isdir(args.plugins) else set()
     icons_dir = os.path.join(os.path.dirname(os.path.abspath(args.index)), "icons")
     status = apply(index, found, regs, today, names, icons_dir=icons_dir)
-    wrote = store.save_json(args.index, index)
+    wrote = store.save_index(args.index, index)
     store.save_json(args.status, status)
     print(f"{args.index}: {'updated' if wrote else 'unchanged'}; "
           f"{sum(len(p['versions']) for p in status['plugins'].values())} version(s) of "

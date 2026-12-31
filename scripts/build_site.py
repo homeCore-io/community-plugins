@@ -331,7 +331,7 @@ def browse_page(plugins):
         f'<div class="filters" hidden><input class="search" type="search" placeholder="{e(label)}" aria-label="{e(label)}">{chips}</div></div>'
         f"{listing}"
         '<div class="use"><div><b>Use this store in homeCore</b>'
-        '<p class="cap">Settings, Plugins, Stores, then turn on the community store. '
+        '<p class="cap">Settings, Plugins, Stores, then add the community store. '
         "Plugins are installed from inside homeCore, not from this site.</p></div>"
         '<a class="btn" href="rules/index.html#how-the-store-works">How it works</a></div>'
     )

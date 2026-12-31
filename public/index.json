@@ -4,7 +4,14 @@
     "id": "community",
     "name": "homeCore community store",
     "url": "https://store.homecore.io",
-    "key_id": "community-1"
+    "description": "Plugins listed by their authors. homeCore does not review them.",
+    "rules": "https://store.homecore.io/rules/",
+    "key_id": "community-1",
+    "artifact_hosts": [
+      "github.com"
+    ],
+    "serial": 1,
+    "generated": "2026-12-31T02:13:03Z"
   },
   "plugins": []
 }

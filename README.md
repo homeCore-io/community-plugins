@@ -112,7 +112,11 @@ A reader that knows only the registry's fields reads it unchanged.
 {
   "schema": "1",
   "store": { "id": "community", "name": "homeCore community store",
-             "url": "https://store.homecore.io", "key_id": "community-1" },
+             "url": "https://store.homecore.io",
+             "description": "Plugins listed by their authors. homeCore does not review them.",
+             "rules": "https://store.homecore.io/rules/",
+             "key_id": "community-1", "artifact_hosts": ["github.com"],
+             "serial": 412, "generated": "2026-12-30T18:04:11Z" },
   "plugins": [
     { "id": "plugin.shelly", "name": "Shelly Dimmer", "description": "…",
       "category": "Lighting",
@@ -134,6 +138,14 @@ A reader that knows only the registry's fields reads it unchanged.
 }
 ```
 
+- **`store`** is the store about itself, and what homeCore shows an admin
+  who adds it: `name`, `description` and a link to `rules`. `artifact_hosts`
+  names the only hosts a package may be on; homeCore leaves out an entry
+  whose package is anywhere else. `serial` goes up by one each time the
+  index changes and `generated` says when (UTC); homeCore refuses an index
+  whose serial is below the last one it accepted, so an old signed copy
+  cannot be served again. Both are set by `store.save_index`, which leaves
+  an index that says nothing new untouched, signature and all.
 - Added to a plugin: `repo`, `repo_id` (GitHub's number for the repository),
   `publisher`, `source` (`open` or `closed`), `license`, `contact`, `listed`
   (the day it was first listed), and `withdrawn` when it is.

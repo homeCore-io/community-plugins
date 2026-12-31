@@ -3,6 +3,7 @@ index file, version ordering and the wording of a problem.
 
 Standard library only. Nothing here touches the network.
 """
+import datetime
 import functools
 import json
 import os
@@ -13,6 +14,14 @@ STORE_REPO = "homeCore-io/community-store"
 STORE_URL = "https://store.homecore.io"
 STORE_NAME = "homeCore community store"
 KEY_ID = "community-1"
+# What the store says about itself in its index. homeCore shows the
+# description and links the rules when an admin adds the store.
+STORE_DESCRIPTION = "Plugins listed by their authors. homeCore does not review them."
+STORE_RULES = STORE_URL + "/rules/"
+# The only hosts a listed package may be on. homeCore refuses an entry whose
+# package is anywhere else, so a changed index cannot point a house at
+# another machine.
+ARTIFACT_HOSTS = ("github.com",)
 
 # A plugin's short name: what follows `plugin.` in its id, its registration
 # file's name and its page's folder. Nothing that could leave a folder.
@@ -264,12 +273,20 @@ version_key = functools.cmp_to_key(compare_versions)
 
 # --- the index --------------------------------------------------------------
 
-def empty_index():
+def store_block():
+    """The store about itself. `serial` only goes up and `generated` says when
+    the index last changed: `save_index` sets both. homeCore refuses an index
+    whose serial is below the last one it accepted."""
     return {
-        "schema": "1",
-        "store": {"id": "community", "name": STORE_NAME, "url": STORE_URL, "key_id": KEY_ID},
-        "plugins": [],
+        "id": "community", "name": STORE_NAME, "url": STORE_URL,
+        "description": STORE_DESCRIPTION, "rules": STORE_RULES,
+        "key_id": KEY_ID, "artifact_hosts": list(ARTIFACT_HOSTS),
+        "serial": 0, "generated": "",
     }
+
+
+def empty_index():
+    return {"schema": "1", "store": store_block(), "plugins": []}
 
 
 def load_index(path):
@@ -278,9 +295,43 @@ def load_index(path):
     with open(path, encoding="utf-8") as f:
         index = json.load(f)
     index.setdefault("schema", "1")
-    index.setdefault("store", empty_index()["store"])
+    block = index.get("store") if isinstance(index.get("store"), dict) else {}
+    # An index written before a field existed gets it; what the file says wins.
+    index["store"] = store_block() | block
     index.setdefault("plugins", [])
     return index
+
+
+def _unstamped(index):
+    block = {k: v for k, v in index.get("store", {}).items() if k not in ("serial", "generated")}
+    return dict(index, store=block)
+
+
+def save_index(path, index, now=None):
+    """Write the index, stamped. Returns whether it wrote.
+
+    The stamp moves only when something else did: `serial` is one more than
+    the file's, `generated` is now (UTC, to the second). An index that says
+    the same as the file is left alone, so its signature stays good and no
+    house sees a new serial for nothing. `now` is for tests.
+    """
+    old = None
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            try:
+                old = json.load(f)
+            except ValueError:
+                old = None
+    had = old.get("store", {}) if isinstance(old, dict) and isinstance(old.get("store"), dict) else {}
+    serial = had.get("serial") if type(had.get("serial")) is int and had.get("serial") >= 0 else 0
+    if isinstance(old, dict) and _unstamped(old) == _unstamped(index) and serial > 0 and had.get("generated"):
+        index["store"]["serial"] = serial
+        index["store"]["generated"] = had["generated"]
+        return False
+    stamp = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    index["store"]["serial"] = serial + 1
+    index["store"]["generated"] = stamp
+    return save_json(path, index)
 
 
 def artifact_slot(a):
