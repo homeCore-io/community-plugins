@@ -10,8 +10,65 @@
     "artifact_hosts": [
       "github.com"
     ],
-    "serial": 1,
-    "generated": "2026-12-31T02:13:03Z"
+    "serial": 2,
+    "generated": "2026-12-31T15:30:20Z"
   },
-  "plugins": []
+  "plugins": [
+    {
+      "id": "plugin.example",
+      "name": "Example plugin",
+      "description": "Make-believe lights, to see how a community plugin is installed and contained.",
+      "category": "Other",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "min_core": "0.3.26",
+          "published": "2026-12-31T15:28:06Z",
+          "tag": "v0.1.0",
+          "asks": {
+            "devices": [],
+            "listen": []
+          },
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "aarch64",
+              "url": "https://github.com/homeCore-io/hc-example-plugin/releases/download/v0.1.0/plugin.example-0.1.0-linux-aarch64.tar.zst",
+              "sha256": "a255491a14f478e0fac040ef5aebe4f254836c8458bfac192a44c24a6dce300e",
+              "key_id": "community-1",
+              "size": 1739944
+            },
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/hc-example-plugin/releases/download/v0.1.0/plugin.example-0.1.0-linux-x86_64.tar.zst",
+              "sha256": "d2e1c55dda2c9b01d93663c042870e7d526cc9567844c84fe6c367ad6f8627d9",
+              "key_id": "community-1",
+              "size": 1790214
+            }
+          ]
+        }
+      ],
+      "repo": "homeCore-io/hc-example-plugin",
+      "repo_id": 1519625462,
+      "publisher": "community:homecore-io/hc-example-plugin",
+      "source": "open",
+      "license": "MIT OR Apache-2.0",
+      "contact": "https://github.com/homeCore-io/hc-example-plugin/issues",
+      "listed": "2026-12-31",
+      "icon": {
+        "path": "icons/plugin.example.svg",
+        "sha256": "bca333f8eb1896e70d8b132453b6fed3a61a6b82881598f001bb4f19ae03fd59",
+        "size": 311,
+        "type": "image/svg+xml"
+      },
+      "icon_dark": {
+        "path": "icons/plugin.example-dark.svg",
+        "sha256": "11e9434ecdbeb1e14070423b9840bbfa096b3ab5b2154d63d070aaa65e1f965f",
+        "size": 311,
+        "type": "image/svg+xml"
+      },
+      "icon_version": "0.1.0"
+    }
+  ]
 }

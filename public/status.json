@@ -1,5 +1,14 @@
 {
   "schema": "1",
-  "plugins": {},
+  "plugins": {
+    "plugin.example": {
+      "repo": "homeCore-io/hc-example-plugin",
+      "state": "listed",
+      "versions": [
+        "0.1.0"
+      ],
+      "problems": []
+    }
+  },
   "registrations": []
 }
