@@ -145,7 +145,9 @@ jobs:
       plugin_dir: .
 ```
 
-Both are drafts that have not been run yet. Written by hand, the manifest
+[hc-example-plugin-node](https://github.com/homeCore-io/hc-example-plugin-node)
+and [hc-example-plugin-python](https://github.com/homeCore-io/hc-example-plugin-python)
+are released this way and are small plugins to copy from. Written by hand, the manifest
 of a Node.js plugin lists its one file for both CPUs:
 
 ```json
