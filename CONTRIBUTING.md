@@ -89,9 +89,13 @@ What each key means:
   end in `v<version>` (`v0.1.0`, `hc-shelly-v0.1.0`).
 - `min_core`: the oldest homeCore the version runs on. Optional.
 - `runtime`: `native` for a program homeCore starts itself (Rust), `node` or
-  `python` for a plugin a runtime hosts. `node` and `python` also need `abi`,
-  what the package was built for, such as `node24-glibc_2_28` or
-  `cp313-manylinux_2_28`.
+  `python` for a plugin a plugin runtime hosts (see "A Node.js or Python
+  plugin" below). `node` and `python` also need `abi`, what the package was
+  built for: the interpreter series, one dash, the platform, such as
+  `node24-glibc_2_28` or `cp313-manylinux_2_28`. A native plugin has no `abi`.
+- `engines`: only for `node` and `python`, and optional: programs from
+  homeCore's own registry the plugin runs beside itself, each
+  `{"kind": "zigbee2mqtt", "series": "2"}`, one per kind, four at most.
 - `single_instance`: `true` for a plugin that can run only once per homeCore.
   Optional.
 - `asks`: what the plugin needs beyond its own folder and the network.
@@ -102,6 +106,69 @@ What each key means:
   its sha256 (`sha256sum`) and its size in bytes. `os` is `linux`; `arch` is
   `x86_64` or `aarch64`. A package is 128 MiB at most.
 - `icon` and `icon_dark`: your plugin's icon. Optional; see below.
+
+### A Node.js or Python plugin
+
+homeCore runs these on a **plugin runtime**, a container the person running
+the house adds. The Catalog says which runtime your plugin needs and offers
+it once they have one. What homeCore holds the package to:
+
+- **Everything it needs is inside the package.** Nothing is installed from a
+  network when it is installed, and no install script of yours is run. A
+  Node.js package carries its `node_modules` (pure JavaScript only). A Python
+  package carries your plugin and every dependency as wheels in
+  `wheelhouse/`; a dependency with no wheel for the platform cannot be used,
+  and anything in `wheelhouse/` that is not a wheel refuses the install.
+- **It runs on homeCore's interpreter**, the one homeCore's own registry has
+  for the series in your `abi`. A package cannot bring its own or name one
+  (no `binary` in `plugin.toml`), and a build for a series homeCore has no
+  interpreter for is not offered.
+- **It runs contained**, kept to its own folder on the runtime, with what
+  your manifest's `asks` lists and nothing more.
+- The package is a `.tar.zst` of plain files, folders and links that stay
+  inside it, with `plugin.toml` at the top naming the same `id`, `version`,
+  `runtime` and `abi` as the manifest, and an `entrypoint` inside the
+  package: a `.js`, `.mjs` or `.cjs` file under `app/` for Node.js; a module
+  (`hc_thing.main`) and `package` (your wheel's name) for Python.
+
+hc-scripts' `build-node-artifact.sh` and `build-python-artifact.sh` write
+packages in this shape, and the shared workflows
+`community-node-release.yml` and `community-python-release.yml` run them and
+write the manifest:
+
+```yaml
+jobs:
+  release:
+    uses: homeCore-io/hc-scripts/.github/workflows/community-node-release.yml@main
+    with:
+      plugin_dir: .
+```
+
+Both are drafts that have not been run yet. Written by hand, the manifest
+of a Node.js plugin lists its one file for both CPUs:
+
+```json
+{
+  "manifest": 1,
+  "id": "plugin.shelly",
+  "version": "0.2.0",
+  "runtime": "node",
+  "abi": "node24-glibc_2_28",
+  "asks": { "devices": [], "listen": [] },
+  "artifacts": [
+    { "os": "linux", "arch": "x86_64",
+      "file": "plugin.shelly-0.2.0-node-node24-glibc_2_28.tar.zst",
+      "sha256": "…64 hex digits…", "size": 181204 },
+    { "os": "linux", "arch": "aarch64",
+      "file": "plugin.shelly-0.2.0-node-node24-glibc_2_28.tar.zst",
+      "sha256": "…the same…", "size": 181204 }
+  ]
+}
+```
+
+A Python plugin has `"runtime": "python"`, an `abi` such as
+`cp313-manylinux_2_28`, and one file per CPU, named
+`<id>-<version>-python-<abi>-<arch>.tar.zst`.
 
 ### An icon
 

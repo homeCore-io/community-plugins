@@ -66,7 +66,14 @@ class Problem(dict):
         super().__init__(code=code, what=what, why=why, fix=fix, **more)
 
     def line(self):
-        return clean(f"{self['what']}: {self['why']}. {self['fix']}")
+        return clean(f"{self['what']}: {sentence(self['why'])} {sentence(self['fix'])}")
+
+
+def sentence(text):
+    """`text` ending as a sentence does: with a period, unless it already
+    ends one."""
+    text = str(text).rstrip()
+    return text if not text or text[-1] in ".!?" else text + "."
 
 
 def clean(text):

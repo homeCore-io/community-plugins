@@ -96,6 +96,19 @@ class Site(unittest.TestCase):
             self.assertIn(text, pages["rules/index.html"])
         self.assertIn('id="how-the-store-works"', pages["rules/index.html"])
 
+    def test_a_version_says_which_plugin_runtime_it_runs_on_and_a_refusal_ends(self):
+        node = {"version": "0.2.0", "artifacts": [
+            {"os": "linux", "arch": "x86_64", "runtime": "node", "abi": "node24-glibc_2_28", "url": "", "sha256": "0" * 64}]}
+        python = {"version": "1.0.0", "artifacts": [
+            {"os": "linux", "arch": "x86_64", "runtime": "python", "abi": "cp313-manylinux_2_28", "url": "", "sha256": "0" * 64}]}
+        self.assertIn("runs on a Node.js plugin runtime", build_site.version_row(node))
+        self.assertIn("runs on a Python plugin runtime", build_site.version_row(python))
+        native = {"version": "0.1.0", "artifacts": [{"os": "linux", "arch": "x86_64", "url": "", "sha256": "0" * 64}]}
+        self.assertNotIn("plugin runtime", build_site.version_row(native))
+        page = build_site.status_page({"plugins": {"plugin.shelly": {"state": "refused", "problems": [
+            {"code": "abi", "what": "dana/hc-shelly v0.2.0", "why": "abi is 'glibc'", "fix": "Set \"abi\" as the shared workflow does"}]}}})
+        self.assertIn("abi is &#x27;glibc&#x27;. Set &quot;abi&quot; as the shared workflow does.</li>", page)
+
     def test_every_page_fits_a_phone_and_runs_only_our_script(self):
         index, status = listed_index(self)
         _, _, pages, _ = built(self, index, status)

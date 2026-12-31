@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "plugins": [
+    {
+      "id": "plugin.shelly",
+      "name": "Shelly Dimmer",
+      "repo": "dana/hc-shelly",
+      "versions": [
+        {
+          "version": "0.2.0",
+          "tag": "v0.2.0",
+          "published": "2026-12-30T10:00:00Z",
+          "asks": {
+            "devices": [],
+            "listen": []
+          },
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "aarch64",
+              "url": "https://github.com/dana/hc-shelly/releases/download/v0.2.0/plugin.shelly-0.2.0-node-node24-glibc_2_28.tar.zst",
+              "sha256": "c842736e1e207728074ace8f181051b4adebc9017cf18f2475c925ce72492cf3",
+              "key_id": "community-1",
+              "size": 4096,
+              "runtime": "node",
+              "abi": "node24-glibc_2_28"
+            },
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/dana/hc-shelly/releases/download/v0.2.0/plugin.shelly-0.2.0-node-node24-glibc_2_28.tar.zst",
+              "sha256": "c842736e1e207728074ace8f181051b4adebc9017cf18f2475c925ce72492cf3",
+              "key_id": "community-1",
+              "size": 4096,
+              "runtime": "node",
+              "abi": "node24-glibc_2_28"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plugin.enphase",
+      "name": "Enphase",
+      "repo": "lee/hc-enphase",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "tag": "v1.0.0",
+          "published": "2026-12-30T10:00:00Z",
+          "asks": {
+            "devices": [],
+            "listen": [
+              8765
+            ]
+          },
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "aarch64",
+              "url": "https://github.com/lee/hc-enphase/releases/download/v1.0.0/plugin.enphase-1.0.0-python-cp313-manylinux_2_28-aarch64.tar.zst",
+              "sha256": "890b29da88970996ea5cfc832c9f6873ae916db2af20e800f86616ca978bdcc9",
+              "key_id": "community-1",
+              "size": 4096,
+              "runtime": "python",
+              "abi": "cp313-manylinux_2_28",
+              "engines": [
+                {
+                  "kind": "zigbee2mqtt",
+                  "series": "2"
+                }
+              ]
+            },
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/lee/hc-enphase/releases/download/v1.0.0/plugin.enphase-1.0.0-python-cp313-manylinux_2_28-x86_64.tar.zst",
+              "sha256": "8b73bc3e35077f0e9ceb8f6fb69d882095eda8564d7cef9d7992400c3b59790f",
+              "key_id": "community-1",
+              "size": 4096,
+              "runtime": "python",
+              "abi": "cp313-manylinux_2_28",
+              "engines": [
+                {
+                  "kind": "zigbee2mqtt",
+                  "series": "2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -65,11 +65,28 @@ ARCHES = ("x86_64", "aarch64")
 RUNTIMES = ("native", "node", "python")
 TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 FILE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
-ABI_RE = re.compile(r"[a-z0-9][a-z0-9_.-]{0,63}")
+# What a runtime package was built for: the interpreter series homeCore runs
+# it on, one dash, the platform. homeCore reads the series up to the first
+# dash and refuses a platform with a dash in it, and it refuses a store's
+# whole list over one bad tag, so nothing else is ever listed.
+ABI_RE = {
+    "node": re.compile(r"node[0-9]{1,3}-[a-z0-9_.]{1,39}"),
+    "python": re.compile(r"cp[0-9]{2,4}-[a-z0-9_.]{1,39}"),
+}
+FILE_SHAPE = {
+    "native": "<id>-<version>-<os>-<arch>.tar.zst",
+    "node": "<id>-<version>-node-<abi>.tar.zst",
+    "python": "<id>-<version>-python-<abi>-<arch>.tar.zst",
+}
+ABI_EXAMPLE = {"node": "node24-glibc_2_28", "python": "cp313-manylinux_2_28"}
+# Programs from homeCore's own registry a runtime plugin runs beside itself.
+ENGINES_PER_VERSION = 4
+ENGINE_KIND_RE = re.compile(r"[a-z][a-z0-9]{0,31}")
+ENGINE_SERIES_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,15}")
 SHA256_RE = re.compile(r"[0-9a-f]{64}")
 DEVICE_RE = re.compile(r"/dev/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._:-]+){0,4}")
 TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
-MANIFEST_KEYS = ("manifest", "id", "version", "min_core", "runtime", "abi", "single_instance", "asks", "artifacts")
+MANIFEST_KEYS = ("manifest", "id", "version", "min_core", "runtime", "abi", "engines", "single_instance", "asks", "artifacts")
 ASK_KEYS = ("devices", "listen")
 ARTIFACT_KEYS = ("os", "arch", "file", "sha256", "size")
 # The plugin's icon and the one for dark backgrounds: each a file on the same
@@ -278,8 +295,23 @@ def check_manifest(m, reg, tag, same_repo_ids=()):
     abi = m.get("abi", "") or ""
     if runtime == "native" and abi:
         return bad("abi", "a native plugin has no abi: os and arch say everything about it", "Remove \"abi\"")
-    if runtime != "native" and (not isinstance(abi, str) or not ABI_RE.fullmatch(abi)):
-        return bad("abi", f"a {runtime} plugin must say what it was built for, and abi is {abi!r}", "Set \"abi\" as the shared release workflow does, such as node24-glibc_2_28 or cp313-manylinux_2_28")
+    if runtime != "native" and (not isinstance(abi, str) or not ABI_RE[runtime].fullmatch(abi)):
+        return bad("abi", f"a {runtime} plugin must say what it was built for, and abi is {abi!r}",
+                   f"Set \"abi\" as the shared release workflow does: the {runtime} series, one dash, the platform, such as {ABI_EXAMPLE[runtime]}")
+    engines = m.get("engines", [])
+    if engines is None:
+        engines = []
+    if runtime == "native" and engines:
+        return bad("engines", "a native plugin lists engines, and only a plugin for a runtime runs one", "Remove \"engines\"")
+    if (not isinstance(engines, list) or len(engines) > ENGINES_PER_VERSION
+            or not all(isinstance(g, dict) and set(g) == {"kind", "series"}
+                       and isinstance(g["kind"], str) and ENGINE_KIND_RE.fullmatch(g["kind"])
+                       and isinstance(g["series"], str) and ENGINE_SERIES_RE.fullmatch(g["series"])
+                       for g in engines)
+            or len({g["kind"] for g in engines}) != len(engines)):
+        return bad("engines", "\"engines\" is not a short list of programs, each a kind and a series",
+                   f"Write each as {{\"kind\": \"zigbee2mqtt\", \"series\": \"2\"}}, one per kind ({ENGINES_PER_VERSION} at most), or leave it out")
+    engines = [{"kind": g["kind"], "series": g["series"]} for g in engines]
     single = m.get("single_instance", False)
     if not isinstance(single, bool):
         return bad("single-instance", "single_instance is not true or false", "Set it to true only for a plugin that can run once per homeCore, else leave it out")
@@ -317,9 +349,9 @@ def check_manifest(m, reg, tag, same_repo_ids=()):
             return bad("artifacts", f"{os_}/{arch} is listed twice", "Keep one package per os and arch")
         slots.add((os_, arch))
         if not isinstance(file_name, str) or not FILE_RE.fullmatch(file_name) or ".." in file_name:
-            return bad("file-name", f"the package file name {file_name!r} is not a plain file name", "Name the package as the shared workflow does: <id>-<version>-<os>-<arch>.tar.zst")
+            return bad("file-name", f"the package file name {file_name!r} is not a plain file name", f"Name the package as the shared workflow does: {FILE_SHAPE[runtime]}")
         if not file_name.startswith(f"{reg['id']}-{version}-") or not file_name.endswith(".tar.zst"):
-            return bad("file-name", f"the package file {file_name} is not named {reg['id']}-{version}-….tar.zst", "Name the package as the shared workflow does: <id>-<version>-<os>-<arch>.tar.zst")
+            return bad("file-name", f"the package file {file_name} is not named {reg['id']}-{version}-….tar.zst", f"Name the package as the shared workflow does: {FILE_SHAPE[runtime]}")
         if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
             return bad("sha256-format", f"the sha256 of {file_name} is not 64 lowercase hex digits", "Write the output of sha256sum for the package")
         if type(size) is not int or size < 1:
@@ -337,9 +369,28 @@ def check_manifest(m, reg, tag, same_repo_ids=()):
     icons, icon_problems = check_icon_refs(m, reg, version, tag)
     return {
         "id": pid, "version": version, "min_core": min_core, "runtime": runtime, "abi": abi,
+        "engines": engines,
         "single_instance": single, "asks": {"devices": list(devices), "listen": list(listen)},
         "artifacts": clean_arts, "icons": icons, "icon_problems": icon_problems,
     }, None
+
+
+def build_ok(a):
+    """Whether an artifact says where it runs in the one shape homeCore
+    takes: a native one with no abi and no engines; one for a runtime with
+    that runtime's abi and at most a few engines."""
+    runtime = a.get("runtime", "native")
+    if runtime == "native":
+        return "abi" not in a and "engines" not in a
+    engines = a.get("engines", [])
+    return (
+        runtime in ABI_RE and isinstance(a.get("abi"), str) and ABI_RE[runtime].fullmatch(a["abi"]) is not None
+        and isinstance(engines, list) and len(engines) <= ENGINES_PER_VERSION
+        and all(isinstance(g, dict) and set(g) == {"kind", "series"}
+                and isinstance(g["kind"], str) and ENGINE_KIND_RE.fullmatch(g["kind"])
+                and isinstance(g["series"], str) and ENGINE_SERIES_RE.fullmatch(g["series"])
+                for g in engines)
+    )
 
 
 def _assets(release):
@@ -573,6 +624,8 @@ def find_version(reg, release, tag, fetch, same_repo_ids, listed):
         if m["runtime"] != "native":
             art["runtime"] = m["runtime"]
             art["abi"] = m["abi"]
+            if m["engines"]:
+                art["engines"] = [dict(g) for g in m["engines"]]
         artifacts.append(art)
     entry = {"version": version}
     if m["min_core"]:
@@ -750,7 +803,7 @@ def _sound_version(reg, v):
             and all(
                 url_belongs(a["url"], reg["repo"]) and SHA256_RE.fullmatch(a["sha256"])
                 and a["key_id"] == store.KEY_ID and a["os"] in OSES and a["arch"] in ARCHES
-                and type(a["size"]) is int
+                and type(a["size"]) is int and build_ok(a)
                 for a in v["artifacts"]
             )
         )

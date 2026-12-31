@@ -1,5 +1,6 @@
 import contextlib
 import io
+import json
 import os
 import unittest
 
@@ -131,6 +132,47 @@ class Registrations(unittest.TestCase):
         self.assertEqual(self.check(GOOD, index=index)[1], [])  # case differs, same repo
         index["plugins"][0]["repo"] = "mallory/hc-pool"
         self.assertEqual(codes(self.check(GOOD, index=index)[1]), ["repo-changed"])
+
+    def test_an_index_with_node_and_python_packages_is_sound(self):
+        index = store.load_index(os.path.join(FIXTURES, "index-runtimes.json"))
+        self.assertEqual(validate.check_index(index), [])
+        runtimes = {a["runtime"] for p in index["plugins"] for v in p["versions"] for a in v["artifacts"]}
+        self.assertEqual(runtimes, {"node", "python"})
+
+    def test_an_index_package_that_homecore_would_refuse_is_named(self):
+        def broken(change):
+            index = store.load_index(os.path.join(FIXTURES, "index-runtimes.json"))
+            change(index["plugins"][0]["versions"][0]["artifacts"])
+            return validate.check_index(index)
+
+        def set_abi(abi):
+            return lambda arts: arts[0].update(abi=abi)
+        for abi in ("glibc_2_28", "cp313-manylinux_2_28", "node24-glibc-2-28"):
+            with self.subTest(abi):
+                problems = broken(set_abi(abi))
+                self.assertEqual(codes(problems), ["index-build"])
+                self.assertIn("index: plugin.shelly 0.2.0", problems[0].line())
+        self.assertEqual(codes(broken(lambda arts: arts[0].pop("runtime"))), ["index-build"])
+        self.assertEqual(codes(broken(lambda arts: arts[0].update(engines=[{"kind": "x"}]))), ["index-build"])
+        self.assertEqual(codes(broken(lambda arts: arts.append(dict(arts[0])))), ["index-build-twice"])
+
+    def test_the_command_checks_the_index_it_is_given(self):
+        s = Store(self, with_fixtures=False)
+        s.write("pool.toml", GOOD)
+        said = io.StringIO()
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.enterContext(contextlib.redirect_stderr(said))
+        good = os.path.join(FIXTURES, "index-runtimes.json")
+        self.assertEqual(validate.main(["--plugins", s.plugins, "--index", good]), 0)
+        with open(good, encoding="utf-8") as f:
+            index = json.load(f)
+        index["plugins"][1]["versions"][0]["artifacts"][0]["abi"] = "manylinux_2_28"
+        bad = os.path.join(s.dir, "bad-index.json")
+        with open(bad, "w", encoding="utf-8") as f:
+            json.dump(index, f)
+        self.assertEqual(validate.main(["--plugins", s.plugins, "--index", bad]), 1)
+        self.assertIn("index: plugin.enphase 1.0.0: a package does not say where it runs", said.getvalue())
+        self.assertTrue(said.getvalue().strip().splitlines()[0].endswith("."), said.getvalue())
 
     def test_the_command_says_what_is_wrong_and_fails(self):
         s = Store(self, with_fixtures=False)

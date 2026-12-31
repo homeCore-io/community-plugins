@@ -111,6 +111,55 @@ class HappyPath(unittest.TestCase):
                          {("x86_64", "node", "node24-glibc_2_28"), ("aarch64", "node", "node24-glibc_2_28")})
         self.assertEqual(gh.downloads.count(BASE + "v0.2.0/" + name), 1)
 
+    def test_a_python_plugin_with_a_file_per_cpu_and_an_engine(self):
+        s, gh = Store(self), github()
+        abi = "cp313-manylinux_2_28"
+        packages = {("linux", arch): (f"{SHELLY}-0.3.0-python-{abi}-{arch}.tar.zst", f"wheels for {arch}".encode() * 40)
+                    for arch in ("x86_64", "aarch64")}
+        engines = [{"kind": "zigbee2mqtt", "series": "2"}]
+        m = manifest_for(SHELLY, "0.3.0", packages, runtime="python", abi=abi, engines=engines)
+        gh.add_release(SHELLY_REPO, "v0.3.0", m, {name: data for name, data in packages.values()})
+        _, status = s.run(gh)
+        self.assertEqual(s.problems(status, SHELLY), [])
+        (v,) = store.plugin_entry(s.index, SHELLY)["versions"]
+        self.assertEqual({(a["os"], a["arch"], a["runtime"], a["abi"]) for a in v["artifacts"]},
+                         {("linux", "x86_64", "python", abi), ("linux", "aarch64", "python", abi)})
+        self.assertEqual(len({a["url"] for a in v["artifacts"]}), 2, "one file per CPU")
+        for a in v["artifacts"]:
+            self.assertEqual(a["engines"], engines)
+            self.assertTrue(discover.build_ok(a))
+
+    def test_a_native_package_says_no_abi_and_no_engines(self):
+        s, gh = Store(self), github()
+        gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0")
+        s.run(gh)
+        for a in store.plugin_entry(s.index, SHELLY)["versions"][0]["artifacts"]:
+            self.assertFalse({"runtime", "abi", "engines"} & set(a))
+            self.assertTrue(discover.build_ok(a))
+
+    def test_only_a_shape_homecore_takes_says_where_a_package_runs(self):
+        ok = {"runtime": "node", "abi": "node24-glibc_2_28"}
+        self.assertTrue(discover.build_ok(ok))
+        self.assertTrue(discover.build_ok({"runtime": "python", "abi": "cp313-manylinux_2_28"}))
+        for bad in (
+            {"abi": "node24-glibc_2_28"},                             # native names no abi
+            {"engines": [{"kind": "zigbee2mqtt", "series": "2"}]},    # nor engines
+            {"runtime": "node"},                                      # a runtime names its abi
+            {"runtime": "node", "abi": "glibc_2_28"},                 # with the series
+            {"runtime": "node", "abi": "cp313-manylinux_2_28"},       # its own
+            {"runtime": "python", "abi": "node24-glibc_2_28"},
+            {"runtime": "python", "abi": "cp313-many-linux"},         # one dash
+            {"runtime": "node", "abi": "node24-"},
+            {"runtime": "node", "abi": "Node24-glibc_2_28"},
+            {"runtime": "dotnet", "abi": "net9-glibc_2_28"},          # a runtime homeCore has
+            {**ok, "engines": [{"kind": "Zigbee", "series": "2"}]},
+            {**ok, "engines": [{"kind": "zigbee2mqtt"}]},
+            {**ok, "engines": [{"kind": "a", "series": "1"}] * 5},
+            {**ok, "engines": "zigbee2mqtt"},
+        ):
+            with self.subTest(bad):
+                self.assertFalse(discover.build_ok(bad))
+
     def test_drafts_and_prereleases_are_skipped(self):
         s, gh = Store(self), github()
         for version, kind in (("0.1.0", "draft"), ("0.2.0", "prerelease")):
@@ -172,7 +221,7 @@ class Hostile(unittest.TestCase):
         self.assertEqual(s.problems(status, SHELLY), [code])
         (p,) = status["plugins"][SHELLY]["problems"]
         self.assertTrue(p["what"] and p["why"] and p["fix"])
-        self.assertTrue(any(code_line.endswith(discover.store.clean(p["fix"])) for code_line in s.log), "logged with what to do")
+        self.assertTrue(any(code_line.endswith(discover.store.sentence(discover.store.clean(p["fix"]))) for code_line in s.log), "logged with what to do")
         if downloads is not None:
             packages_fetched = [u for u in gh.downloads if not u.endswith(discover.MANIFEST_NAME)]
             self.assertEqual(len(packages_fetched), downloads)
@@ -335,6 +384,21 @@ class Hostile(unittest.TestCase):
             with self.subTest(code):
                 self.refused(code, mutate=lambda m, c=change: m.update(c), downloads=0)
         self.refused("abi", mutate=lambda m: m.update(abi="cp313-manylinux_2_28"), downloads=0)
+        # The series is the runtime's own, then one dash, then a platform
+        # with no dash in it: homeCore refuses a whole list over one that is not.
+        for runtime, abi in (("node", "glibc_2_28"), ("node", "cp313-manylinux_2_28"), ("node", "node24-glibc-2.28"),
+                             ("node", "node-glibc_2_28"), ("python", "node24-glibc_2_28"), ("python", "cp313"),
+                             ("python", "py3-none-any"), ("python", "cp313-manylinux_2_28-x86_64")):
+            with self.subTest(runtime=runtime, abi=abi):
+                self.refused("abi", mutate=lambda m, r=runtime, a=abi: m.update(runtime=r, abi=a), downloads=0)
+        node = {"runtime": "node", "abi": "node24-glibc_2_28"}
+        for engines in ("zigbee2mqtt", [{"kind": "zigbee2mqtt"}], [{"kind": "Zigbee2MQTT", "series": "2"}],
+                        [{"kind": "zigbee2mqtt", "series": "2", "url": "https://example.net/z2m"}],
+                        [{"kind": "zigbee2mqtt", "series": "2"}, {"kind": "zigbee2mqtt", "series": "3"}],
+                        [{"kind": f"e{i}", "series": "1"} for i in range(5)]):
+            with self.subTest(engines=engines):
+                self.refused("engines", mutate=lambda m, g=engines: m.update(node, engines=g), downloads=0)
+        self.refused("engines", mutate=lambda m: m.update(engines=[{"kind": "zigbee2mqtt", "series": "2"}]), downloads=0)
 
         def windows(m):
             m["artifacts"][0]["os"] = "windows"

@@ -7,6 +7,15 @@ import fakes  # noqa: F401  (puts scripts/ on the path)
 import store
 
 
+class Said(unittest.TestCase):
+    def test_a_problem_reads_as_sentences_that_end(self):
+        p = store.Problem("abi", "dana/hc-shelly v0.2.0", "abi is 'glibc'", "Set \"abi\" as the shared workflow does")
+        self.assertEqual(p.line(), "dana/hc-shelly v0.2.0: abi is 'glibc'. Set \"abi\" as the shared workflow does.")
+        self.assertEqual(store.sentence("Already one."), "Already one.")
+        self.assertEqual(store.sentence("Is it?"), "Is it?")
+        self.assertEqual(store.sentence(""), "")
+
+
 class Stamp(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()

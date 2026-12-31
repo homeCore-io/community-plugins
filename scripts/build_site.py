@@ -384,7 +384,7 @@ def version_row(v):
         bits.append(", ".join(arches))
     runtime = next((a.get("runtime") for a in arts if a.get("runtime") in ("node", "python")), None)
     if runtime:
-        bits.append("runs on a Node.js runtime" if runtime == "node" else "runs on a Python runtime")
+        bits.append("runs on a Node.js plugin runtime" if runtime == "node" else "runs on a Python plugin runtime")
     sha = str(arts[0].get("sha256", "")) if arts else ""
     short = f"sha256 {sha[:4]}…{sha[-4:]}" if len(sha) == 64 else ""
     files, seen = [], set()
@@ -585,7 +585,7 @@ def status_page(status):
         state = {"listed": "Listed", "withdrawn": "Withdrawn", "waiting": "Waiting for a first release"}.get(s.get("state"), "")
         line = state + (": " + ", ".join(versions) if versions else "")
         items = "".join(
-            f"<li><b>{e(p.get('what', ''))}</b>: {e(p.get('why', ''))}. {e(p.get('fix', ''))}</li>" for p in problems
+            f"<li><b>{e(p.get('what', ''))}</b>: {e(store.sentence(p.get('why', '')))} {e(store.sentence(p.get('fix', '')))}</li>" for p in problems
         )
         rows.append(
             f'<div class="st"><div class="name"><span class="mono">{e(pid)}</span> <span class="cap">{e(s.get("repo", ""))}</span></div>'
