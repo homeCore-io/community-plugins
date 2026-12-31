@@ -9,7 +9,8 @@ For each registration it asks GitHub for the repo's releases, reads the small
 manifest the author's release workflow uploaded beside the packages
 (`homecore-plugin.json`), downloads each package once to work out its sha256
 itself, and adds the version to the index. Nothing from a package is unpacked
-or run.
+or run. A release may also carry the plugin's icon, which is checked
+(icon_check.py) and kept in icons/ beside the index.
 
 A registered repo is treated as hostile. See RULES in the code below, and the
 tests in tests/test_discover.py, one for each.
@@ -30,6 +31,8 @@ Every refusal is printed with what was refused, why, and what the author
 should do, and is kept in status.json for the author to read.
 """
 import argparse
+import base64
+import binascii
 import datetime
 import hashlib
 import json
@@ -42,6 +45,7 @@ import urllib.parse
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import icon_check  # noqa: E402
 import store  # noqa: E402
 from store import Problem  # noqa: E402
 
@@ -68,6 +72,14 @@ TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 MANIFEST_KEYS = ("manifest", "id", "version", "min_core", "runtime", "abi", "single_instance", "asks", "artifacts")
 ASK_KEYS = ("devices", "listen")
 ARTIFACT_KEYS = ("os", "arch", "file", "sha256", "size")
+# The plugin's icon and the one for dark backgrounds: each a file on the same
+# release and its sha256. What may be an icon is icon_check.py's to say. A bad
+# icon never stops a version from being listed.
+ICON_KEYS = ("icon", "icon_dark")
+ICON_NAMES = {"icon": "the icon", "icon_dark": "the dark icon"}
+ICON_FIX = "The version is listed all the same. Put the icon right in your next release"
+ICON_AGAIN = "The version is listed all the same. Nothing to do if the release is public: the store tries the icon again within the hour"
+ICON_PROBLEMS_MAX = 4
 # Refusals that mean someone may be trying something. Printed as warnings.
 LOUD = ("changed-after-listing", "repo-replaced", "sha256-mismatch")
 
@@ -202,6 +214,36 @@ def hash_capped(chunks, cap):
     return h.hexdigest(), size
 
 
+def check_icon_refs(m, reg, version, tag):
+    """What a manifest says about icons: ({key: {"file", "sha256"}}, problems).
+    Nothing here refuses the manifest."""
+    refs, problems = {}, []
+
+    def bad(key, code, why):
+        problems.append(Problem(code, f"{reg['id']} {version}: {ICON_NAMES[key]}", why, ICON_FIX, release=tag))
+
+    for key in ICON_KEYS:
+        ref = m.get(key)
+        if ref is None:
+            continue
+        if not isinstance(ref, dict):
+            bad(key, "icon-shape", f"\"{key}\" is not an object; write it as {{\"file\": \"icon.svg\", \"sha256\": \"…\"}}")
+            continue
+        file_name, sha = ref.get("file"), ref.get("sha256")
+        if not isinstance(file_name, str) or not FILE_RE.fullmatch(file_name) or ".." in file_name:
+            bad(key, "icon-file-name",
+                f"the file name {store.clean(str(file_name))[:80]!r} is not a plain file name; an icon is a file on the same release")
+            continue
+        if not isinstance(sha, str) or not SHA256_RE.fullmatch(sha):
+            bad(key, "icon-sha256-format", f"the sha256 of {file_name} is not 64 lowercase hex digits; write the output of sha256sum for it")
+            continue
+        refs[key] = {"file": file_name, "sha256": sha}
+    if "icon_dark" in refs and m.get("icon") is None:
+        del refs["icon_dark"]
+        bad("icon_dark", "icon-dark-alone", "the manifest has \"icon_dark\" and no \"icon\"; a dark icon is only used beside a usual one")
+    return refs, problems
+
+
 def check_manifest(m, reg, tag, same_repo_ids=()):
     """(clean manifest, None) or (None, Problem). `clean` holds only what the
     store understood, in its own shapes. (None, None) means the release is
@@ -292,10 +334,11 @@ def check_manifest(m, reg, tag, same_repo_ids=()):
         first = by_file.setdefault(a["file"], a)
         if (first["sha256"], first["size"]) != (a["sha256"], a["size"]):
             return bad("artifacts", f"{a['file']} is listed with two different sha256 or sizes", "A file has one sha256 and one size")
+    icons, icon_problems = check_icon_refs(m, reg, version, tag)
     return {
         "id": pid, "version": version, "min_core": min_core, "runtime": runtime, "abi": abi,
         "single_instance": single, "asks": {"devices": list(devices), "listen": list(listen)},
-        "artifacts": clean_arts,
+        "artifacts": clean_arts, "icons": icons, "icon_problems": icon_problems,
     }, None
 
 
@@ -339,6 +382,85 @@ def _check_listed(reg, version, release, tag):
                 "Put the original file back, or release the change as a new version",
                 release=tag))
     return problems
+
+
+def fetch_icons(reg, m, release, tag, fetch):
+    """The icons a checked manifest names, read from its release. Returns
+    {"problems": [...], "retry": bool} with "icon" and "icon_dark" added as
+    base64 for each one that may be shown. `retry` says a download failed for
+    a reason that may pass, so the answer is not the last word."""
+    assets = _assets(release)
+    rec = {"problems": list(m["icon_problems"]), "retry": False}
+    for key in ICON_KEYS:
+        ref = m["icons"].get(key)
+        if ref is None:
+            continue
+        if key == "icon_dark" and "icon" not in rec:
+            break  # only used beside a usual one, so there is nothing to read it for
+        file_name = ref["file"]
+
+        def bad(code, why, fix=ICON_FIX, key=key, file_name=file_name):
+            rec["problems"].append(Problem(
+                code, f"{reg['id']} {m['version']}: {ICON_NAMES[key]} {file_name}", why, fix, release=tag))
+
+        asset = assets.get(file_name)
+        too_large = f"it is over {icon_check.MAX_BYTES // 1024} KB, more than any icon may be"
+        if asset is None:
+            bad("icon-missing", f"the manifest names it and release {tag} does not have it")
+            continue
+        if type(asset.get("size")) is int and asset["size"] > icon_check.MAX_BYTES:
+            bad("icon-too-large", too_large)
+            continue
+        digest = asset.get("digest")
+        if isinstance(digest, str) and digest.startswith("sha256:") and digest[7:] != ref["sha256"]:
+            bad("icon-sha256-mismatch",
+                f"the manifest says sha256 {ref['sha256']} and GitHub says the file on the release is {store.clean(digest[7:])[:64]}")
+            continue
+        try:
+            data = read_capped(fetch.stream(download_url(reg["repo"], tag, file_name)), icon_check.MAX_BYTES)
+        except TooLarge:
+            bad("icon-too-large", too_large)
+            continue
+        except FetchError as e:
+            bad("icon-download-failed", f"it could not be downloaded ({e})", ICON_AGAIN)
+            rec["retry"] = True
+            continue
+        sha = hashlib.sha256(data).hexdigest()
+        if sha != ref["sha256"]:
+            bad("icon-sha256-mismatch", f"the manifest says sha256 {ref['sha256']} and the file the store downloaded is {sha}")
+            continue
+        try:
+            icon_check.check_icon(data)
+        except icon_check.IconRefused as e:
+            bad("icon-refused", f"it may not be an icon: {e}")
+            continue
+        rec[key] = base64.b64encode(data).decode("ascii")
+    return rec
+
+
+def find_icons_again(reg, version, release, fetch, same_repo_ids):
+    """The icons of a version already listed, whose download failed when it
+    was listed. Returns a record as fetch_icons does, or None when the
+    release could not be read this time either."""
+    tag = version["tag"]
+    what = f"{reg['id']} {version['version']}: the icon"
+
+    def gone(why):
+        return {"problems": [Problem("icon-missing", what, why, ICON_FIX, release=tag)], "retry": False}
+
+    if release is None or MANIFEST_NAME not in _assets(release):
+        return gone(f"release {tag} or its {MANIFEST_NAME} is no longer there")
+    try:
+        raw = read_capped(fetch.stream(download_url(reg["repo"], tag, MANIFEST_NAME)), MANIFEST_MAX_BYTES)
+        parsed = json.loads(raw.decode("utf-8"))
+    except FetchError:
+        return None
+    except (TooLarge, ValueError, RecursionError):
+        parsed = None
+    m, _ = check_manifest(parsed, reg, tag, same_repo_ids)
+    if m is None or m["version"] != version["version"]:
+        return gone(f"the {MANIFEST_NAME} on release {tag} is no longer the one this version was listed from")
+    return fetch_icons(reg, m, release, tag, fetch)
 
 
 def find_version(reg, release, tag, fetch, same_repo_ids, listed):
@@ -461,13 +583,14 @@ def find_version(reg, release, tag, fetch, same_repo_ids, listed):
     entry["asks"] = m["asks"]
     entry["artifacts"] = artifacts
     entry["_single_instance"] = m["single_instance"]
+    entry["_icons"] = fetch_icons(reg, m, release, tag, fetch)
     return entry, [], True
 
 
 def find(regs, index, fetch, log=print):
     """Look at every registered repo. Returns what was found: new versions
     and problems, by plugin id. Writes nothing."""
-    found = {"new": [], "problems": {}}
+    found = {"new": [], "icons": [], "problems": {}}
     ids_by_repo = {}
     for pid, reg in regs.items():
         ids_by_repo.setdefault(reg["repo"].lower(), set()).add(pid)
@@ -501,6 +624,7 @@ def find(regs, index, fetch, log=print):
         by_tag = {v.get("tag"): v for v in listed.values() if v.get("tag")}
         others = ids_by_repo[reg["repo"].lower()] - {pid}
         repo_checked = False
+        repo_refused = False
         tried = 0
         newest_seen = False
         new_here = {}
@@ -539,6 +663,7 @@ def find(regs, index, fetch, log=print):
                 problem, repo_id = _check_repo(reg, entry, fetch)
                 if problem:
                     problems.append(problem)
+                    repo_refused = True
                     break
                 repo_checked = True
 
@@ -548,6 +673,26 @@ def find(regs, index, fetch, log=print):
             if version:
                 new_here[version["version"]] = version
                 found["new"].append({"id": pid, "repo": reg["repo"], "repo_id": repo_id, "version": version})
+                for p in version["_icons"]["problems"]:
+                    log("refused: " + p.line())
+
+        # A listed version is never read again, with one exception: an icon
+        # whose download failed when its version was listed. The index says
+        # which version that is (`icon_retry`), so this costs nothing in any
+        # other hour.
+        again = listed.get((entry or {}).get("icon_retry"))
+        if again and not repo_refused and not again.get("withdrawn") and TAG_RE.fullmatch(str(again.get("tag"))):
+            problem = None if repo_checked else _check_repo(reg, entry, fetch)[0]
+            if problem:
+                problems.append(problem)
+            else:
+                release = next((r for r in releases[:RELEASES_PER_REPO] if isinstance(r, dict)
+                                and r.get("tag_name") == again["tag"] and not r.get("draft")), None)
+                rec = find_icons_again(reg, again, release, fetch, others)
+                if rec is not None:
+                    found["icons"].append({"id": pid, "version": again["version"], "icons": rec})
+                    for p in rec["problems"]:
+                        log("refused: " + p.line())
 
         if not releases and not listed:
             problems.append(Problem(
@@ -613,15 +758,101 @@ def _sound_version(reg, v):
         return False
 
 
-def apply(index, found, regs, today, registered_names=None, log=print):
+def _sound_icons(rec):
+    """A found icon record in the store's own shape: (icon bytes or None,
+    dark icon bytes or None, problems, retry). Like a found version, it
+    crossed from one job to the next as a file, so every icon is checked
+    again here and nothing in it is taken on trust."""
+    if not isinstance(rec, dict):
+        return None, None, [], False
+    data = {}
+    for key in ICON_KEYS:
+        try:
+            raw = base64.b64decode(rec[key], validate=True)
+            if len(raw) <= icon_check.MAX_BYTES:
+                icon_check.check_icon(raw)
+                data[key] = raw
+        except (KeyError, TypeError, ValueError, binascii.Error):
+            pass
+    problems = []
+    for p in rec.get("problems") if isinstance(rec.get("problems"), list) else []:
+        keys = ("code", "what", "why", "fix", "release")
+        if (isinstance(p, dict) and set(p) <= set(keys) and all(isinstance(p.get(k), str) and len(p[k]) <= 600 for k in keys)
+                and p["code"].startswith("icon-") and len(problems) < ICON_PROBLEMS_MAX):
+            problems.append({k: store.clean(p[k]) for k in keys})
+    return data.get("icon"), data.get("icon_dark") if "icon" in data else None, problems, rec.get("retry") is True
+
+
+def _write_icon(icons_dir, plugin_id, suffix, data):
+    """Keep one icon's bytes as icons/<id><suffix>.<svg or png>, or none when
+    `data` is None. Returns what the index says about it. The extension is
+    what the bytes are, never what the author called the file."""
+    kind = icon_check.check_icon(data) if data is not None else None
+    for ext in icon_check.CONTENT_TYPES:
+        path = os.path.join(icons_dir, f"{plugin_id}{suffix}.{ext}")
+        if ext != kind:
+            if os.path.exists(path):
+                os.remove(path)
+            continue
+        old = None
+        if os.path.exists(path):
+            with open(path, "rb") as f:
+                old = f.read()
+        if old != data:
+            os.makedirs(icons_dir, exist_ok=True)
+            with open(path, "wb") as f:
+                f.write(data)
+    if kind is None:
+        return None
+    return {"path": f"icons/{plugin_id}{suffix}.{kind}", "sha256": hashlib.sha256(data).hexdigest(),
+            "size": len(data), "type": icon_check.CONTENT_TYPES[kind]}
+
+
+def remove_icon(entry, icons_dir):
+    """Take a plugin's icon away, files and all. Whether there was one."""
+    had = bool(entry.pop("icon", None)) | bool(entry.pop("icon_dark", None))
+    if icons_dir:
+        _write_icon(icons_dir, entry["id"], "", None)
+        _write_icon(icons_dir, entry["id"], "-dark", None)
+    return had
+
+
+def _apply_icons(entry, version, rec, icons_dir, log):
+    """What one version says about the plugin's icon. The icon is the one of
+    the newest version that has a good one; what was wrong with the newest
+    version's is kept beside it for the status page."""
+    light, dark, problems, retry = _sound_icons(rec)
+    pid = entry["id"]
+    shown = entry.get("icon_version")
+    if light is not None and (not isinstance(shown, str) or store.compare_versions(version, shown) > 0):
+        entry["icon"] = _write_icon(icons_dir, pid, "", light)
+        made_dark = _write_icon(icons_dir, pid, "-dark", dark)
+        if made_dark:
+            entry["icon_dark"] = made_dark
+        else:
+            entry.pop("icon_dark", None)
+        entry["icon_version"] = version
+        log(f"icon of {pid} taken from {version} ({entry['icon']['type']}{', with a dark one' if made_dark else ''})")
+    live = [v["version"] for v in entry["versions"] if not v.get("withdrawn")]
+    if live and version == max(live, key=store.version_key):
+        for key, value in (("icon_problems", problems), ("icon_retry", version if retry else None)):
+            if value:
+                entry[key] = value
+            else:
+                entry.pop(key, None)
+
+
+def apply(index, found, regs, today, registered_names=None, log=print, icons_dir=None):
     """Put found versions into the index and bring every listing's details in
     line with its registration. Returns the status document.
 
     `registered_names` is every <name> with a file in plugins/, sound or not:
     a listing whose file is gone is withdrawn, one whose file is merely broken
-    is left alone.
+    is left alone. `icons_dir` is where icons are kept, `icons/` beside the
+    index; without it no icon is taken.
     """
     now_stamp = today + "T00:00:00Z"
+    icons = []
     if registered_names is None:
         registered_names = {r["_name"] for r in regs.values()}
 
@@ -655,6 +886,7 @@ def apply(index, found, regs, today, registered_names=None, log=print):
             continue  # never replaced once listed
         v = dict(v)
         single = v.pop("_single_instance", False)
+        icons.append((pid, v["version"], v.pop("_icons", None)))
         if not v.get("published"):
             v["published"] = now_stamp
         entry["versions"].append(v)
@@ -666,6 +898,18 @@ def apply(index, found, regs, today, registered_names=None, log=print):
                 entry.pop("single_instance", None)
         log(f"listed {pid} {v['version']} ({', '.join(a['os'] + '/' + a['arch'] for a in v['artifacts'])}) "
             f"from {reg['repo']} release {v['tag']}")
+
+    # Icons last, oldest version first, so "the newest version" means the
+    # same whatever order the versions were found in.
+    for again in found.get("icons") or []:
+        if isinstance(again, dict) and isinstance(again.get("version"), str):
+            icons.append((again.get("id"), again["version"], again.get("icons")))
+    for pid, version, rec in sorted(icons, key=lambda i: (str(i[0]), store.version_key(i[1]))):
+        entry = store.plugin_entry(index, pid) if pid in regs else None
+        if (icons_dir and entry and not entry.get("withdrawn")
+                and str(entry.get("repo", "")).lower() == regs[pid]["repo"].lower()
+                and any(x["version"] == version and not x.get("withdrawn") for x in entry["versions"])):
+            _apply_icons(entry, version, rec, icons_dir, log)
 
     for entry in index["plugins"]:
         name = str(entry.get("id", ""))[len("plugin."):]
@@ -692,7 +936,8 @@ def _sync(entry, reg):
 def _order(index):
     """Keys in one order, whatever order they were set in."""
     first = ("id", "name", "description", "category", "versions", "single_instance", "topics",
-             "repo", "repo_id", "publisher", "source", "license", "contact", "listed", "withdrawn")
+             "repo", "repo_id", "publisher", "source", "license", "contact", "listed",
+             "icon", "icon_dark", "icon_version", "icon_retry", "icon_problems", "withdrawn")
     for i, p in enumerate(index["plugins"]):
         index["plugins"][i] = {k: p[k] for k in first if k in p} | {k: p[k] for k in p if k not in first}
 
@@ -719,6 +964,7 @@ def _status(index, found, regs):
         entry = store.plugin_entry(index, pid)
         reg = regs.get(pid)
         problems = [dict(p) for p in found.get("problems", {}).get(pid, []) if isinstance(p, dict)]
+        problems += [dict(p) for p in (entry or {}).get("icon_problems", []) if isinstance(p, dict)]
         if entry and entry.get("withdrawn"):
             state = "withdrawn"
         elif entry:
@@ -765,7 +1011,8 @@ def main(argv=None):
             return 0
 
     names = {n[:-5] for n in os.listdir(args.plugins) if n.endswith(".toml")} if os.path.isdir(args.plugins) else set()
-    status = apply(index, found, regs, today, names)
+    icons_dir = os.path.join(os.path.dirname(os.path.abspath(args.index)), "icons")
+    status = apply(index, found, regs, today, names, icons_dir=icons_dir)
     wrote = store.save_json(args.index, index)
     store.save_json(args.status, status)
     print(f"{args.index}: {'updated' if wrote else 'unchanged'}; "

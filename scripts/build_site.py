@@ -2,14 +2,15 @@
 """Build the store's site into public/ from the index.
 
     python scripts/build_site.py [--index public/index.json] [--status public/status.json]
-                                 [--out public] [--docs .]
+                                 [--out public] [--docs .] [--icons public/icons]
 
 Writes index.html (browse), plugin/<name>/index.html (one per plugin),
 list-your-plugin/index.html (the steps, then CONTRIBUTING.md), rules/index.html
 (RULES.md) and status/index.html (why a release was not listed).
 
 Everything shown comes from the index: discover.py copies each registration's
-details into it, so the site and homeCore read the same thing.
+details into it, so the site and homeCore read the same thing. A plugin's icon
+is the file discover.py checked and kept in icons/ beside the index.
 
 Every value that came from an author is escaped where it lands, in HTML and in
 addresses, and a plugin's folder name is checked before it is used as a path.
@@ -74,6 +75,11 @@ h2,.h2{margin:0;font-size:24px;line-height:30px;font-weight:700}
 .kind{width:32px;height:32px;border-radius:10px;background:#202630;color:#c3cad4;display:flex;align-items:center;justify-content:center;flex:none;font-weight:700}
 .kind.big{width:48px;height:48px;font-size:20px}
 .kind.step{background:#2e2410;color:#f7c866}
+.kind.icon{background:#f1f3f6;padding:4px;overflow:hidden}
+.kind.icon.big{padding:6px}
+.kind.icon picture{display:block;width:100%;height:100%}
+.kind.icon img{display:block;width:100%;height:100%;object-fit:contain}
+@media (prefers-color-scheme:dark){.kind.icon.both{background:#202630}}
 .name{font-weight:600;font-size:15px;line-height:20px}
 .card p{margin:0;font-size:13px;line-height:19px;color:#c3cad4}
 .foot{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:auto}
@@ -250,6 +256,36 @@ def initial(plugin):
     return name[:1].upper() or "?"
 
 
+ICON_TYPES = {"image/svg+xml": "svg", "image/png": "png"}
+
+
+def icon_path(plugin, key):
+    """`icons/<id>.<ext>` for the plugin's icon (`icon` or `icon_dark`), or
+    None. Only the one path discover.py writes for this plugin is believed."""
+    icon, name = plugin.get(key), short_name(plugin)
+    if not isinstance(icon, dict) or name is None or icon.get("type") not in ICON_TYPES:
+        return None
+    path = f"icons/plugin.{name}{'-dark' if key == 'icon_dark' else ''}.{ICON_TYPES[icon['type']]}"
+    return path if icon.get("path") == path else None
+
+
+def tile(plugin, root, big=False):
+    """The plugin's icon on a plain tile, or its initial when it has none.
+    Always a picture file, never the SVG's own markup: nothing in an icon can
+    reach the page. The tile is light, for an icon drawn for a light
+    background, and dark in dark mode only when the author gave an icon for
+    that."""
+    size = 48 if big else 32
+    path = icon_path(plugin, "icon")
+    if path is None:
+        return f'<div class="kind{" big" if big else ""}" aria-hidden="true">{e(initial(plugin))}</div>'
+    dark = icon_path(plugin, "icon_dark")
+    img = f'<img src="{e(root + path)}" alt="" width="{size}" height="{size}" loading="lazy" decoding="async">'
+    if dark:
+        img = f'<picture><source srcset="{e(root + dark)}" media="(prefers-color-scheme: dark)">{img}</picture>'
+    return f'<div class="kind icon{" both" if dark else ""}{" big" if big else ""}" aria-hidden="true">{img}</div>'
+
+
 def byline(plugin):
     author = author_of(plugin)
     bits = ([f"by {author}"] if author else []) + ([str(plugin["category"])] if plugin.get("category") else [])
@@ -272,7 +308,7 @@ def browse_page(plugins):
         cards.append(
             f'<li data-category="{e(p.get("category", ""))}" data-source="{e(p.get("source", ""))}" data-search="{e(search.lower())}">'
             f'<a class="card" href="plugin/{e(name)}/index.html">'
-            f'<div class="head"><div class="kind" aria-hidden="true">{e(initial(p))}</div>'
+            f'<div class="head">{tile(p, "")}'
             f'<div><div class="name">{e(p.get("name", ""))}</div><div class="cap">{e(byline(p))}</div></div></div>'
             f'<p>{e(p.get("description", ""))}</p>'
             f'<div class="foot">{source_tag(p)}{GONE_TAG if gone else ""}<span class="cap">{when}</span></div>'
@@ -398,7 +434,7 @@ def plugin_page(p):
                   "homeCore no longer installs it and tells the houses that have it.</p>")
     body = (
         '<div class="cols"><div class="main">'
-        f'<div class="head"><div class="kind big" aria-hidden="true">{e(initial(p))}</div>'
+        f'<div class="head">{tile(p, "../../", big=True)}'
         f'<div><h1 class="h2">{e(p.get("name", ""))}</h1><div class="cap">{e(byline(p))}</div></div></div>'
         f'<p class="lede">{e(p.get("description", ""))}</p>'
         f"{banner}"
@@ -573,8 +609,29 @@ def write(path, text):
         f.write(text)
 
 
-def build(index, status, out, docs, log=print):
-    """Write the whole site under `out`. Returns the plugin names built."""
+def copy_icons(plugins, icons, out, log):
+    """Bring the listed plugins' icons along when the site is built somewhere
+    other than beside the index."""
+    target = os.path.join(out, "icons")
+    if not icons or os.path.realpath(icons) == os.path.realpath(target):
+        return
+    for p, _ in plugins:
+        for key in ("icon", "icon_dark"):
+            path = icon_path(p, key)
+            if path is None:
+                continue
+            source = os.path.join(icons, os.path.basename(path))
+            if not os.path.isfile(source) or os.path.islink(source):
+                log(f"skipped: the icon of {p['id']} is in the index and {source} is not a file, so its tile will be empty. "
+                    "Run discover.py again, or take the icon out of the index")
+                continue
+            os.makedirs(target, exist_ok=True)
+            shutil.copyfile(source, os.path.join(out, path))
+
+
+def build(index, status, out, docs, log=print, icons=None):
+    """Write the whole site under `out`. Returns the plugin names built.
+    `icons` is the folder discover.py keeps icons in."""
     plugins, seen = [], set()
     for p in index.get("plugins", []):
         name = short_name(p) if isinstance(p, dict) else None
@@ -596,6 +653,7 @@ def build(index, status, out, docs, log=print):
     with open(os.path.join(docs, "RULES.md"), encoding="utf-8") as f:
         write(os.path.join(out, "rules", "index.html"), rules_page(f.read()))
     write(os.path.join(out, "status", "index.html"), status_page(status))
+    copy_icons(plugins, icons, out, log)
     return [name for _, name in plugins]
 
 
@@ -605,13 +663,15 @@ def main(argv=None):
     ap.add_argument("--status", default="public/status.json")
     ap.add_argument("--out", default="public")
     ap.add_argument("--docs", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+    ap.add_argument("--icons", help="where the icons are; default is icons/ beside the index")
     args = ap.parse_args(argv)
     index = store.load_index(args.index)
     status = {}
     if os.path.exists(args.status):
         with open(args.status, encoding="utf-8") as f:
             status = json.load(f)
-    names = build(index, status, args.out, args.docs)
+    icons = args.icons or os.path.join(os.path.dirname(os.path.abspath(args.index)), "icons")
+    names = build(index, status, args.out, args.docs, icons=icons)
     print(f"built the site in {args.out}: {len(names)} plugin page(s), and the browse, list, rules and status pages")
     return 0
 

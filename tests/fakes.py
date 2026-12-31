@@ -32,6 +32,22 @@ def manifest_for(plugin_id, version, packages, **more):
     return m
 
 
+def icon_ref(name, data):
+    """What a manifest says about an icon: the file on the release and its sha256."""
+    return {"file": name, "sha256": sha(data)}
+
+
+# Made-up drawings, nobody's logo.
+SVG_ICON = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#28a"/></svg>'
+SVG_ICON_DARK = SVG_ICON.replace(b"#28a", b"#9cf")
+
+
+def png_icon(side=128, size=400):
+    """The start of a PNG that says it is `side` px square, `size` bytes long."""
+    head = b"\x89PNG\r\n\x1a\n" + (13).to_bytes(4, "big") + b"IHDR" + side.to_bytes(4, "big") * 2
+    return head.ljust(size, b"\0")
+
+
 def native_packages(plugin_id, version, seed=b"pkg"):
     return {
         ("linux", arch): (f"{plugin_id}-{version}-linux-{arch}.tar.zst", seed + arch.encode() + version.encode() * 50)
@@ -75,12 +91,14 @@ class FakeGitHub:
         return release
 
     def release_plugin(self, repo, plugin_id, version, tag=None, **more):
-        """A sound release for both CPUs. Returns (release, packages)."""
+        """A sound release for both CPUs. Returns (release, packages).
+        `files` is {file name: bytes} of other assets, such as icons."""
+        files = more.pop("files", {})
         packages = native_packages(plugin_id, version)
         release = self.add_release(
             repo, tag or f"v{version}",
             manifest_for(plugin_id, version, packages, **more),
-            {name: data for name, data in packages.values()},
+            {name: data for name, data in packages.values()} | files,
         )
         return release, packages
 
@@ -121,6 +139,7 @@ class Store:
             shutil.copytree(os.path.join(FIXTURES, "plugins"), self.plugins)
         else:
             os.makedirs(self.plugins)
+        self.icons = os.path.join(self.dir, "public", "icons")
         self.index = store.empty_index()
         self.log = []
 
@@ -145,11 +164,19 @@ class Store:
         # As the workflow does it: what was found crosses to the second half
         # as a file.
         found = json.loads(json.dumps(found))
-        status = discover.apply(self.index, found, regs, today, self.names(), log=self.log.append)
+        status = discover.apply(self.index, found, regs, today, self.names(), log=self.log.append, icons_dir=self.icons)
         return found, status
 
     def problems(self, status, plugin_id):
         return [p["code"] for p in status["plugins"][plugin_id]["problems"]]
+
+    def icon_files(self):
+        """{file name: bytes} of what is kept in icons/."""
+        out = {}
+        for name in sorted(os.listdir(self.icons)) if os.path.isdir(self.icons) else []:
+            with open(os.path.join(self.icons, name), "rb") as f:
+                out[name] = f.read()
+        return out
 
     def versions(self, plugin_id):
         entry = store.plugin_entry(self.index, plugin_id)

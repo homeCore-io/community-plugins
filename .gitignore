@@ -9,7 +9,7 @@ __pycache__/
 
 # The site's pages are built from the index by pages.yml at every deploy
 # (scripts/build_site.py). Only the data is committed: index.json,
-# index.json.sig, status.json, pubkey.txt and CNAME.
+# index.json.sig, status.json, pubkey.txt, CNAME and the icons in icons/.
 /public/index.html
 /public/plugin/
 /public/list-your-plugin/

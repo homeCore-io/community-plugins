@@ -23,7 +23,9 @@ own [registry](https://github.com/homeCore-io/registry). There is no server.
    repo's GitHub releases. A release carries its packages and a small
    manifest, `homecore-plugin.json`, that says what they are. The store
    downloads each package once, works out its sha256 itself, and lists the
-   version when it matches the manifest. Nothing is unpacked or run.
+   version when it matches the manifest. Nothing is unpacked or run. A
+   release may also carry the plugin's icon, which the store checks and
+   keeps a copy of.
 3. **The index is signed.** `public/index.json` gets a detached ed25519
    signature, `index.json.sig`, over its exact bytes, made with this store's
    own key (`community-1`, not the registry's).
@@ -36,6 +38,8 @@ checks the signature, and checks each package's sha256 before unpacking it.
 The store holds no packages. They stay on the author's release page; the index
 lists only addresses of the form
 `https://github.com/<registered owner>/<registered repo>/releases/download/…`.
+Icons are the one thing it does hold: small pictures in `public/icons/`, so
+homeCore and the site never load one from an author's repo.
 
 ### What the store's signature means
 
@@ -59,6 +63,12 @@ an update for it.
 - versions are `MAJOR.MINOR.PATCH`, match the release's tag, and are **never
   replaced once listed**: other bytes for a listed version are reported
   loudly and ignored;
+- an icon is read like a package (same addresses, timeouts and sha256), is
+  200 KB at most, and is checked by `scripts/icon_check.py`, the registry's
+  own file: a square PNG, or an SVG with nothing that runs or reaches out. It
+  is kept under the plugin's id with the extension its bytes call for, never
+  the author's file name. A bad icon is refused by itself: the version is
+  still listed;
 - drafts and pre-releases are skipped;
 - a repo that was deleted and made again under the same name is noticed by
   GitHub's number for it, and gets nothing new listed;
@@ -81,12 +91,14 @@ examples/                example registrations and an example manifest
 scripts/store.py         shared: registration rules, index file, version order
 scripts/validate.py      checks registrations (pull requests)
 scripts/discover.py      finds releases, lists new versions, writes status.json
-scripts/withdraw.py      marks a version or a plugin withdrawn, or restores it
+scripts/icon_check.py    what may be an icon; the registry's file, unchanged
+scripts/withdraw.py      marks a version or a plugin withdrawn, or restores it;
+                         removes an icon
 scripts/sign.py          signs the index, or verifies it
 scripts/build_site.py    builds the site into public/
 scripts/gen-key.sh       makes the signing key pair (first setup)
 public/                  what is served: index.json, index.json.sig, status.json,
-                         pubkey.txt, CNAME; the pages are built at deploy time
+                         pubkey.txt, CNAME, icons/; the pages are built at deploy time
 tests/                   python -m unittest discover -s tests -t tests
 .github/workflows/       validate, discover, pages, withdraw
 ```
@@ -115,13 +127,26 @@ A reader that knows only the registry's fields reads it unchanged.
       "publisher": "community:dana/hc-shelly",
       "source": "open", "license": "MIT",
       "contact": "https://github.com/dana/hc-shelly/issues",
-      "listed": "2026-12-28" } ]
+      "listed": "2026-12-28",
+      "icon": { "path": "icons/plugin.shelly.svg", "sha256": "…",
+                "size": 1832, "type": "image/svg+xml" },
+      "icon_version": "0.1.0" } ]
 }
 ```
 
 - Added to a plugin: `repo`, `repo_id` (GitHub's number for the repository),
   `publisher`, `source` (`open` or `closed`), `license`, `contact`, `listed`
   (the day it was first listed), and `withdrawn` when it is.
+- **Icon**: `icon`, and `icon_dark` for dark backgrounds, on a plugin that
+  has one: `path` (relative to `index.json`, always
+  `icons/<id>.svg|png` or `icons/<id>-dark.svg|png`), `sha256`, `size` and
+  `type` (`image/svg+xml` or `image/png`). homeCore checks the sha256 and the
+  size, and the icon rules again. Beside them, for the store's own use:
+  `icon_version` (the version the icon came from; a newer one with a good
+  icon replaces it), `icon_problems` (what was wrong with the newest
+  version's icon, shown on the status page) and `icon_retry` (a version
+  whose icon could not be downloaded, read again at the next run). Versions
+  are never read again, so this is all the store remembers about icons.
 - Added to a version: `published` (when GitHub says the release was
   published), `tag`, `asks` (device files and TCP ports the plugin asks for),
   and `withdrawn` when it is.
@@ -146,6 +171,11 @@ undoes one made by mistake. Locally:
 python3 scripts/withdraw.py public/index.json plugin.shelly --version 0.1.1 \
     --reason "It bricks dimmers on firmware 1.4." --dry-run
 ```
+
+To take only a plugin's icon away, when the mark's owner asks: the same
+workflow with `remove_icon` ticked, or `withdraw.py public/index.json
+plugin.shelly --remove-icon`. The plugin stays listed, with no icon until a
+later release brings one.
 
 Removing a plugin's file from `plugins/` withdraws its listing at the next
 run. A plugin that should end but keep its id taken stays registered and is

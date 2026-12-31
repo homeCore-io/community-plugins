@@ -1,12 +1,15 @@
+import base64
 import contextlib
 import io
 import json
 import os
 import unittest
 
-from fakes import SHELLY, SHELLY_REPO, FakeGitHub, Store, manifest_for, native_packages, sha
+from fakes import (SHELLY, SHELLY_REPO, SVG_ICON, SVG_ICON_DARK, FakeGitHub, Store, icon_ref, manifest_for,
+                   native_packages, png_icon, sha)
 
 import discover
+import icon_check
 import store
 
 BASE = f"https://github.com/{SHELLY_REPO}/releases/download/"
@@ -468,6 +471,310 @@ class Hostile(unittest.TestCase):
         tampered["new"][0]["id"] = "plugin.enphase"
         discover.apply(s.index, tampered, s.regs(), "2026-12-30", s.names(), log=s.log.append)
         self.assertEqual(s.index["plugins"], [])
+
+
+class Icons(unittest.TestCase):
+    """A release may carry the plugin's icon. A bad one never stops the
+    version from being listed."""
+
+    def release(self, gh, version, files=None, **manifest):
+        gh.release_plugin(SHELLY_REPO, SHELLY, version, files=files or {}, **manifest)
+
+    def with_icon(self, gh, version, data=SVG_ICON, name="icon.svg"):
+        self.release(gh, version, {name: data}, icon=icon_ref(name, data))
+
+    def bad(self, code, files, **manifest):
+        """A first release whose icon is refused: listed, without an icon."""
+        s, gh = Store(self), github()
+        self.release(gh, "0.1.0", files, **manifest)
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(s.versions(SHELLY), ["0.1.0"], "the version is listed all the same")
+        self.assertEqual(status["plugins"][SHELLY]["versions"], ["0.1.0"])
+        self.assertNotIn("icon", entry)
+        self.assertNotIn("icon_dark", entry)
+        self.assertEqual(s.icon_files(), {})
+        self.assertEqual(s.problems(status, SHELLY), [code])
+        (p,) = status["plugins"][SHELLY]["problems"]
+        self.assertTrue(p["what"].startswith("plugin.shelly 0.1.0: the ") and p["why"] and p["fix"])
+        self.assertTrue(any(line.startswith("refused: plugin.shelly 0.1.0: the ") for line in s.log), "logged")
+        return s, gh, p
+
+    def test_an_icon_is_fetched_kept_and_listed(self):
+        s, gh = Store(self), github()
+        self.with_icon(gh, "0.1.0")
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(entry["icon"], {
+            "path": "icons/plugin.shelly.svg", "sha256": sha(SVG_ICON), "size": len(SVG_ICON), "type": "image/svg+xml"})
+        self.assertNotIn("icon_dark", entry)
+        self.assertEqual(entry["icon_version"], "0.1.0")
+        self.assertEqual(s.icon_files(), {"plugin.shelly.svg": SVG_ICON})
+        self.assertEqual(gh.downloads.count(BASE + "v0.1.0/icon.svg"), 1)
+        self.assertEqual(s.problems(status, SHELLY), [])
+        self.assertNotIn("_icons", entry["versions"][0])
+        self.assertNotIn("icon", store.plugin_entry(s.index, SHELLY)["versions"][0])
+        # The next hour: nothing is read again, and not one byte changes.
+        before = store.dump_json(s.index)
+        gh.downloads.clear()
+        s.run(gh, today="2027-01-05")
+        self.assertEqual(gh.downloads, [])
+        self.assertEqual(store.dump_json(s.index), before)
+
+    def test_the_example_manifest_names_its_icons_soundly(self):
+        with open(os.path.join(os.path.dirname(__file__), "..", "examples", "homecore-plugin.json"), encoding="utf-8") as f:
+            m, problem = discover.check_manifest(json.load(f), {"id": SHELLY, "repo": SHELLY_REPO}, "v0.1.0")
+        self.assertIsNone(problem)
+        self.assertEqual(sorted(m["icons"]), ["icon", "icon_dark"])
+        self.assertEqual(m["icon_problems"], [])
+
+    def test_a_light_and_a_dark_icon(self):
+        s, gh = Store(self), github()
+        png = png_icon(256)
+        self.release(gh, "0.1.0", {"logo.svg": SVG_ICON, "logo-dark.png": png},
+                     icon=icon_ref("logo.svg", SVG_ICON), icon_dark=icon_ref("logo-dark.png", png))
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(entry["icon"], {
+            "path": "icons/plugin.shelly.svg", "sha256": sha(SVG_ICON), "size": len(SVG_ICON), "type": "image/svg+xml"})
+        self.assertEqual(entry["icon_dark"], {
+            "path": "icons/plugin.shelly-dark.png", "sha256": sha(png), "size": len(png), "type": "image/png"})
+        self.assertEqual(s.icon_files(), {"plugin.shelly-dark.png": png, "plugin.shelly.svg": SVG_ICON})
+        self.assertEqual(s.problems(status, SHELLY), [])
+
+    def test_the_extension_is_what_the_bytes_are_not_what_the_file_is_called(self):
+        s, gh = Store(self), github()
+        png = png_icon()
+        self.with_icon(gh, "0.1.0", png, name="icon.svg")
+        s.run(gh)
+        self.assertEqual(store.plugin_entry(s.index, SHELLY)["icon"]["path"], "icons/plugin.shelly.png")
+        self.assertEqual(s.icon_files(), {"plugin.shelly.png": png})
+        # A later SVG takes its place: the PNG does not stay behind.
+        self.release(gh, "0.2.0", {"icon.bin": SVG_ICON, "dark.bin": SVG_ICON_DARK},
+                     icon=icon_ref("icon.bin", SVG_ICON), icon_dark=icon_ref("dark.bin", SVG_ICON_DARK))
+        s.run(gh)
+        self.assertEqual(s.icon_files(), {"plugin.shelly-dark.svg": SVG_ICON_DARK, "plugin.shelly.svg": SVG_ICON})
+        # And one with no dark icon takes the dark one away.
+        self.with_icon(gh, "0.3.0", png)
+        s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(s.icon_files(), {"plugin.shelly.png": png})
+        self.assertNotIn("icon_dark", entry)
+        self.assertEqual(entry["icon_version"], "0.3.0")
+
+    def test_a_sha256_that_is_not_the_icon_s(self):
+        lie = {"file": "icon.svg", "sha256": "0" * 64}
+        s, gh, p = self.bad("icon-sha256-mismatch", {"icon.svg": SVG_ICON}, icon=lie)
+        self.assertEqual([u for u in gh.downloads if u.endswith("icon.svg")], [], "GitHub's own digest was enough")
+        # An API answer without digests: the store finds out by downloading.
+        s, gh = Store(self), github()
+        release, _ = gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", files={"icon.svg": SVG_ICON}, icon=lie)
+        for a in release["assets"]:
+            a.pop("digest", None)
+        _, status = s.run(gh)
+        self.assertEqual(gh.downloads.count(BASE + "v0.1.0/icon.svg"), 1)
+        self.assertEqual((s.versions(SHELLY), s.problems(status, SHELLY)), (["0.1.0"], ["icon-sha256-mismatch"]))
+        self.assertEqual(s.icon_files(), {})
+
+    def test_an_svg_with_a_script_is_refused(self):
+        evil = SVG_ICON.replace(b"</svg>", b"<script>alert(1)</script></svg>")
+        _, _, p = self.bad("icon-refused", {"icon.svg": evil}, icon=icon_ref("icon.svg", evil))
+        self.assertIn("<script>", p["why"])
+
+    def test_a_png_that_is_not_square_or_a_file_that_is_no_picture(self):
+        for data, why in ((png_icon(64), "128 to 512"), (b"GIF89a....", "neither a PNG nor an SVG")):
+            with self.subTest(why):
+                _, _, p = self.bad("icon-refused", {"icon.png": data}, icon=icon_ref("icon.png", data))
+                self.assertIn(why, p["why"])
+
+    def test_an_icon_download_that_never_ends_is_cut_off(self):
+        s, gh = Store(self), github()
+        release, _ = gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", files={"icon.svg": SVG_ICON},
+                                       icon=icon_ref("icon.svg", SVG_ICON))
+        served = []
+
+        class Endless:
+            def __iter__(self):
+                while True:
+                    served.append(1)
+                    yield b"x" * 4096
+
+        gh.stream_real = gh.stream
+        gh.stream = lambda url: iter(Endless()) if url.endswith("icon.svg") else gh.stream_real(url)
+        _, status = s.run(gh)
+        self.assertEqual((s.versions(SHELLY), s.problems(status, SHELLY)), (["0.1.0"], ["icon-too-large"]))
+        self.assertLessEqual(len(served) * 4096, icon_check.MAX_BYTES + 4096, "it stops reading one piece past the limit")
+        self.assertNotIn("icon", store.plugin_entry(s.index, SHELLY))
+        self.assertEqual(s.icon_files(), {})
+
+    def test_an_icon_github_says_is_too_large_is_not_downloaded(self):
+        big = b"<!--" + b"x" * icon_check.MAX_BYTES + b"-->"
+        _, gh, _ = self.bad("icon-too-large", {"icon.svg": big}, icon=icon_ref("icon.svg", big))
+        self.assertEqual([u for u in gh.downloads if u.endswith("icon.svg")], [])
+
+    def test_an_icon_anywhere_but_the_registered_repo_s_release(self):
+        for name in ("../../../../mallory/evil/releases/download/v1/icon.svg", "https://evil.example/icon.svg",
+                     "x/icon.svg", "icon%2F..%2Fx.svg", "..", "", 7, None):
+            with self.subTest(name):
+                _, gh, _ = self.bad("icon-file-name", {"icon.svg": SVG_ICON}, icon={"file": name, "sha256": sha(SVG_ICON)})
+                self.assertTrue(all(u.startswith(BASE + "v0.1.0/plugin.shelly-") or u == BASE + "v0.1.0/" + discover.MANIFEST_NAME
+                                    for u in gh.downloads), "only the manifest and the packages were read")
+        # A url beside the file name is never used.
+        s, gh = Store(self), github()
+        self.release(gh, "0.1.0", {"icon.svg": SVG_ICON},
+                     icon=icon_ref("icon.svg", SVG_ICON) | {"url": "https://evil.example/icon.svg"})
+        s.run(gh)
+        self.assertTrue(all(u.startswith(BASE) for u in gh.downloads))
+        self.assertNotIn("evil", store.dump_json(s.index))
+        self.assertEqual(s.icon_files(), {"plugin.shelly.svg": SVG_ICON})
+
+    def test_other_ways_an_icon_is_written_wrong(self):
+        self.bad("icon-shape", {"icon.svg": SVG_ICON}, icon="icon.svg")
+        self.bad("icon-sha256-format", {"icon.svg": SVG_ICON}, icon={"file": "icon.svg", "sha256": "ABC"})
+        self.bad("icon-missing", {}, icon=icon_ref("icon.svg", SVG_ICON))
+
+    def test_a_dark_icon_without_a_usual_one_is_not_used(self):
+        _, gh, p = self.bad("icon-dark-alone", {"dark.svg": SVG_ICON_DARK}, icon_dark=icon_ref("dark.svg", SVG_ICON_DARK))
+        self.assertEqual([u for u in gh.downloads if u.endswith("dark.svg")], [])
+        # Nor beside a usual one that was refused.
+        evil = SVG_ICON.replace(b"<circle", b'<circle onclick="x()"')
+        self.bad("icon-refused", {"icon.svg": evil, "dark.svg": SVG_ICON_DARK},
+                 icon=icon_ref("icon.svg", evil), icon_dark=icon_ref("dark.svg", SVG_ICON_DARK))
+
+    def test_a_bad_dark_icon_leaves_the_usual_one(self):
+        s, gh = Store(self), github()
+        evil = SVG_ICON_DARK.replace(b"</svg>", b'<image href="https://evil.example/x.png"/></svg>')
+        self.release(gh, "0.1.0", {"icon.svg": SVG_ICON, "dark.svg": evil},
+                     icon=icon_ref("icon.svg", SVG_ICON), icon_dark=icon_ref("dark.svg", evil))
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(entry["icon"]["path"], "icons/plugin.shelly.svg")
+        self.assertNotIn("icon_dark", entry)
+        self.assertEqual(s.icon_files(), {"plugin.shelly.svg": SVG_ICON})
+        self.assertEqual(s.problems(status, SHELLY), ["icon-refused"])
+        self.assertIn("the dark icon", status["plugins"][SHELLY]["problems"][0]["what"])
+
+    def test_a_newer_version_without_an_icon_keeps_the_older_one(self):
+        s, gh = Store(self), github()
+        self.with_icon(gh, "0.1.0")
+        s.run(gh)
+        icon = dict(store.plugin_entry(s.index, SHELLY)["icon"])
+        self.release(gh, "0.2.0")
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(s.versions(SHELLY), ["0.1.0", "0.2.0"])
+        self.assertEqual((entry["icon"], entry["icon_version"]), (icon, "0.1.0"))
+        self.assertEqual(s.icon_files(), {"plugin.shelly.svg": SVG_ICON})
+        self.assertEqual(s.problems(status, SHELLY), [])
+
+    def test_a_newer_version_with_a_bad_icon_keeps_the_older_one_and_says_why(self):
+        s, gh = Store(self), github()
+        self.with_icon(gh, "0.1.0")
+        s.run(gh)
+        icon = dict(store.plugin_entry(s.index, SHELLY)["icon"])
+        evil = SVG_ICON.replace(b"</svg>", b"<script>alert(1)</script></svg>")
+        self.with_icon(gh, "0.2.0", evil)
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(s.versions(SHELLY), ["0.1.0", "0.2.0"])
+        self.assertEqual((entry["icon"], entry["icon_version"]), (icon, "0.1.0"))
+        self.assertEqual(s.icon_files(), {"plugin.shelly.svg": SVG_ICON})
+        self.assertEqual(s.problems(status, SHELLY), ["icon-refused"])
+        (p,) = status["plugins"][SHELLY]["problems"]
+        self.assertTrue(p["what"].startswith("plugin.shelly 0.2.0: the icon"))
+        self.assertIn("<script>", p["why"])
+        # The reason stays on the status page in later hours, with nothing read again.
+        gh.downloads.clear()
+        before = store.dump_json(s.index)
+        _, status = s.run(gh)
+        self.assertEqual((gh.downloads, store.dump_json(s.index)), ([], before))
+        self.assertEqual(s.problems(status, SHELLY), ["icon-refused"])
+        # Until a release puts it right.
+        self.with_icon(gh, "0.3.0", SVG_ICON_DARK)
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual((entry["icon"]["sha256"], entry["icon_version"]), (sha(SVG_ICON_DARK), "0.3.0"))
+        self.assertEqual(s.problems(status, SHELLY), [])
+        self.assertNotIn("icon_problems", entry)
+
+    def test_the_icon_is_the_newest_good_one_whatever_order_versions_are_found_in(self):
+        s, gh = Store(self), github()
+        self.with_icon(gh, "0.1.0", png_icon())
+        self.with_icon(gh, "0.1.1", SVG_ICON)
+        self.release(gh, "0.1.2")
+        s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual((entry["icon"]["sha256"], entry["icon_version"]), (sha(SVG_ICON), "0.1.1"))
+        self.assertEqual(s.icon_files(), {"plugin.shelly.svg": SVG_ICON})
+
+    def test_an_icon_download_that_fails_is_tried_again_and_only_that(self):
+        s, gh = Store(self), github()
+        self.with_icon(gh, "0.1.0")
+        gh.files[BASE + "v0.1.0/icon.svg"] = discover.FetchError("the download failed (timed out)")
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual((s.versions(SHELLY), s.problems(status, SHELLY)), (["0.1.0"], ["icon-download-failed"]))
+        self.assertEqual(entry["icon_retry"], "0.1.0")
+        gh.files[BASE + "v0.1.0/icon.svg"] = SVG_ICON
+        gh.downloads.clear()
+        _, status = s.run(gh)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(sorted(gh.downloads), [BASE + "v0.1.0/" + discover.MANIFEST_NAME, BASE + "v0.1.0/icon.svg"],
+                         "no package is read again")
+        self.assertEqual(entry["icon"]["sha256"], sha(SVG_ICON))
+        self.assertNotIn("icon_retry", entry)
+        self.assertEqual(s.problems(status, SHELLY), [])
+        self.assertEqual(s.icon_files(), {"plugin.shelly.svg": SVG_ICON})
+        gh.downloads.clear()
+        s.run(gh)
+        self.assertEqual(gh.downloads, [])
+
+    def test_a_found_icon_is_checked_again_before_it_is_kept(self):
+        # What `find` wrote crosses to the half with the signing key as a file.
+        s, gh = Store(self), github()
+        self.release(gh, "0.1.0", {"icon.svg": SVG_ICON, "dark.svg": SVG_ICON_DARK},
+                     icon=icon_ref("icon.svg", SVG_ICON), icon_dark=icon_ref("dark.svg", SVG_ICON_DARK))
+        found = json.loads(json.dumps(discover.find(s.regs(), s.index, gh, log=s.log.append)))
+        rec = found["new"][0]["version"]["_icons"]
+        evil = SVG_ICON.replace(b"</svg>", b"<script>alert(1)</script></svg>")
+        rec["icon"] = base64.b64encode(evil).decode()
+        rec["problems"] = [{"code": "icon-refused", "what": "x\ny", "why": "w", "fix": "f", "release": "v0.1.0"},
+                           {"code": "anything", "what": "x", "why": "w", "fix": "f", "release": "v0.1.0"},
+                           {"code": "icon-x", "what": "x" * 5000, "why": "w", "fix": "f", "release": "v0.1.0"}, "text", 7]
+        status = discover.apply(s.index, found, s.regs(), "2026-12-30", s.names(), log=s.log.append, icons_dir=s.icons)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertEqual(s.versions(SHELLY), ["0.1.0"])
+        self.assertNotIn("icon", entry)
+        self.assertNotIn("icon_dark", entry, "a dark icon is only used beside a usual one")
+        self.assertEqual(s.icon_files(), {})
+        self.assertEqual(entry["icon_problems"],
+                         [{"code": "icon-refused", "what": "x?y", "why": "w", "fix": "f", "release": "v0.1.0"}])
+        self.assertEqual(s.problems(status, SHELLY), ["icon-refused"])
+        for junk in ("text", 7, None, {"icon": 7}, {"icon": "not base64!"}, {"icon": "A" * (4 * icon_check.MAX_BYTES)}):
+            with self.subTest(junk):
+                t = Store(self)
+                found["new"][0]["version"]["_icons"] = junk
+                discover.apply(t.index, json.loads(json.dumps(found)), t.regs(), "2026-12-30", t.names(),
+                               log=t.log.append, icons_dir=t.icons)
+                self.assertEqual((t.versions(SHELLY), t.icon_files()), (["0.1.0"], {}))
+                self.assertNotIn("icon", store.plugin_entry(t.index, SHELLY))
+
+    def test_the_command_keeps_icons_beside_the_index(self):
+        s, gh = Store(self), github()
+        self.with_icon(gh, "0.1.0")
+        found = discover.find(s.regs(), s.index, gh, log=s.log.append)
+        paths = {k: os.path.join(s.dir, "out", k + ".json") for k in ("found", "index", "status")}
+        os.makedirs(os.path.join(s.dir, "out"))
+        with open(paths["found"], "w") as f:
+            f.write(store.dump_json(found))
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.assertEqual(discover.main(["--plugins", s.plugins, "--index", paths["index"], "--status", paths["status"],
+                                        "--apply", paths["found"], "--today", "2026-12-30"]), 0)
+        with open(paths["index"]) as f:
+            icon = json.load(f)["plugins"][0]["icon"]
+        with open(os.path.join(s.dir, "out", icon["path"]), "rb") as f:
+            data = f.read()
+        self.assertEqual((sha(data), len(data)), (icon["sha256"], icon["size"]), "the path is relative to index.json")
 
 
 class Command(unittest.TestCase):

@@ -50,6 +50,15 @@ A listing must also be honest: the description says what the plugin does, and
 `source = "open"` means the code in the registered repo is what the releases
 are built from.
 
+## Icons
+
+A listing may show an icon its author provides.
+
+- The icon must be yours to use, or a mark used only to name the product the
+  plugin works with.
+- It must not suggest that the product's maker made or endorses the plugin.
+- It is removed when the mark's owner asks. The plugin stays listed.
+
 ## What is not allowed
 
 - A plugin that harms the people who install it: taking data it has no need

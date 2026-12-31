@@ -7,7 +7,8 @@ name: List new releases
 # Two jobs, on purpose. `find` reads what authors published: it has a
 # read-only token and no secret. `publish` holds the signing key and the write
 # token, never touches the network beyond this repo, and reads only the small
-# file `find` wrote, which it checks again.
+# file `find` wrote, which it checks again. Icons cross in that file too, and
+# are checked again before they are kept in public/icons/.
 #
 # GitHub turns a schedule off in a repo that has had no commit for 60 days. If
 # listing stops, look at Actions first and turn this workflow back on.
@@ -101,7 +102,9 @@ jobs:
             # Sign the exact bytes just written.
             python scripts/sign.py public/index.json
 
-            git add public/index.json public/index.json.sig public/status.json
+            # Icons too: new ones, and ones a newer release replaced.
+            mkdir -p public/icons
+            git add -A public/index.json public/index.json.sig public/status.json public/icons
             if git diff --cached --quiet; then
               echo "Nothing new: the index and the status are as they were."
               echo "changed=false" >> "$GITHUB_OUTPUT"

@@ -6,7 +6,7 @@ import re
 import unittest
 from html.parser import HTMLParser
 
-from fakes import ROOT, SHELLY, SHELLY_REPO, FakeGitHub, Store
+from fakes import ROOT, SHELLY, SHELLY_REPO, SVG_ICON, SVG_ICON_DARK, FakeGitHub, Store, icon_ref
 
 import build_site
 import store
@@ -43,13 +43,15 @@ class Page(HTMLParser):
             self.text.append(data)
 
 
-def built(test, index, status=None):
+def built(test, index, status=None, icons=None):
     out = os.path.join(Store(test, with_fixtures=False).dir, "public")
     log = []
-    names = build_site.build(index, status or {}, out, ROOT, log=log.append)
+    names = build_site.build(index, status or {}, out, ROOT, log=log.append, icons=icons)
     pages = {}
     for folder, _, files in os.walk(out):
         for f in files:
+            if folder == os.path.join(out, "icons"):
+                continue
             path = os.path.join(folder, f)
             with open(path, encoding="utf-8") as fh:
                 pages[os.path.relpath(path, out)] = fh.read()
@@ -178,6 +180,58 @@ class Site(unittest.TestCase):
                 found = [os.path.join(d, f) for d, _, fs in os.walk(top) for f in fs]
                 self.assertTrue(all(os.path.realpath(f).startswith(os.path.realpath(out) + os.sep) or "/plugins/" in f for f in found))
                 self.assertEqual(sorted(os.listdir(os.path.join(out, "plugin"))), ["enphase", "shelly"])
+
+    def test_a_plugin_shows_its_icon_and_one_without_shows_its_initial(self):
+        s, gh = Store(self), FakeGitHub().add_repo(SHELLY_REPO).add_repo("solarfan/hc-enphase", repo_id=2)
+        gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", files={"icon.svg": SVG_ICON, "dark.svg": SVG_ICON_DARK},
+                          icon=icon_ref("icon.svg", SVG_ICON), icon_dark=icon_ref("dark.svg", SVG_ICON_DARK))
+        gh.release_plugin("solarfan/hc-enphase", "plugin.enphase", "1.0.3")
+        s.run(gh)
+        out, _, pages, log = built(self, s.index, icons=s.icons)
+        self.assertEqual(log, [])
+        for name, root in (("index.html", ""), ("plugin/shelly/index.html", "../../")):
+            with self.subTest(name):
+                page = Page(pages[name])
+                self.assertEqual(page.tags.count("img"), 1)
+                self.assertEqual(page.tags.count("svg"), 0, "an icon is a picture file, never markup in the page")
+                self.assertIn(f'<picture><source srcset="{root}icons/plugin.shelly-dark.svg" media="(prefers-color-scheme: dark)">'
+                              f'<img src="{root}icons/plugin.shelly.svg" alt=""', pages[name])
+                self.assertEqual(page.handlers, [])
+                self.assertEqual(os.path.normpath(os.path.join(os.path.dirname(name), root)), ".")
+        self.assertIn("img-src &#x27;self&#x27;", pages["index.html"], "the policy lets the page's own pictures load")
+        # The plugin without one keeps the tile with its initial.
+        self.assertIn('<div class="kind" aria-hidden="true">E</div>', pages["index.html"])
+        self.assertIn('<div class="kind big" aria-hidden="true">E</div>', pages["plugin/enphase/index.html"])
+        self.assertNotIn("<img", pages["plugin/enphase/index.html"])
+        # Built somewhere else, the icons come along.
+        for name, data in (("plugin.shelly.svg", SVG_ICON), ("plugin.shelly-dark.svg", SVG_ICON_DARK)):
+            with open(os.path.join(out, "icons", name), "rb") as f:
+                self.assertEqual(f.read(), data)
+        # No dark icon: a plain img.
+        entry = store.plugin_entry(s.index, SHELLY)
+        del entry["icon_dark"]
+        _, _, pages, _ = built(self, s.index, icons=s.icons)
+        self.assertNotIn("<picture", pages["index.html"])
+        self.assertIn('<div class="kind icon" aria-hidden="true"><img src="icons/plugin.shelly.svg" alt=""', pages["index.html"])
+
+    def test_an_icon_path_the_store_did_not_write_is_not_shown(self):
+        index, _ = listed_index(self)
+        entry = store.plugin_entry(index, SHELLY)
+        good = {"path": "icons/plugin.shelly.svg", "sha256": "0" * 64, "size": 10, "type": "image/svg+xml"}
+        for bad in ({"path": "https://evil.example/x.svg"}, {"path": "../../x.svg"}, {"path": "icons/plugin.enphase.svg"},
+                    {"path": "icons/plugin.shelly.png"}, {"path": 'icons/x.svg" onerror="alert(1)'}, {"type": "text/html"}):
+            with self.subTest(bad):
+                entry["icon"] = good | bad
+                entry["icon_dark"] = good | bad
+                _, _, pages, _ = built(self, index)
+                for name in ("index.html", "plugin/shelly/index.html"):
+                    page = Page(pages[name])
+                    self.assertNotIn("img", page.tags)
+                    self.assertNotIn("source", page.tags)
+                    self.assertEqual(page.handlers, [])
+        entry["icon"] = "icons/plugin.shelly.svg"
+        _, _, pages, _ = built(self, index)
+        self.assertNotIn("<img", pages["index.html"])
 
     def test_withdrawn_shows_with_its_reason(self):
         index, _ = listed_index(self)

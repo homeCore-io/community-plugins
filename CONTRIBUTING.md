@@ -101,8 +101,37 @@ What each key means:
 - `artifacts`: one entry per package, with the file's name on the release,
   its sha256 (`sha256sum`) and its size in bytes. `os` is `linux`; `arch` is
   `x86_64` or `aarch64`. A package is 128 MiB at most.
+- `icon` and `icon_dark`: your plugin's icon. Optional; see below.
 
-Upload the manifest last, after the packages. The store downloads each
+### An icon
+
+Your listing can show an icon, here and in homeCore's Catalog. Upload the
+picture to the release beside the packages and name it in the manifest, with
+its sha256:
+
+```json
+  "icon": { "file": "icon.svg", "sha256": "…64 hex digits…" },
+  "icon_dark": { "file": "icon-dark.svg", "sha256": "…64 hex digits…" }
+```
+
+`icon_dark` is for dark backgrounds. It is optional and only used beside an
+`icon`. The file can have any plain name; what it is, is told from its bytes.
+
+- SVG or PNG.
+- A PNG is square, 128 to 512 px a side, and 200 KB at most.
+- An SVG is 100 KB at most, with no scripts, no links or pictures from
+  outside the file, and no DOCTYPE.
+- Draw it for a 40 px tile: one simple shape reads better than small text.
+- It must be yours to use; see "Icons" in the [rules](RULES.md).
+
+The store checks the icon and keeps its own copy. An icon that is refused
+does not stop the version from being listed: the listing keeps the icon it
+had, or shows none, and the reason is on the
+[status page](https://store.homecore.io/status/index.html). The icon shown is
+the one from your newest release that has a good one, so a fix arrives with
+your next release.
+
+Upload the manifest last, after the packages and the icon. The store downloads each
 package once to work out the sha256 itself and lists the version only when it
 matches. It never unpacks or runs anything.
 

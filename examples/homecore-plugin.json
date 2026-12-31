@@ -6,6 +6,14 @@
   "runtime": "native",
   "single_instance": false,
   "asks": { "devices": [], "listen": [] },
+  "icon": {
+    "file": "icon.svg",
+    "sha256": "5d2c7a90e1b34f68a7c9d0e2f4a6b8c1d3e5f70819a2b3c4d5e6f708192a3b4c"
+  },
+  "icon_dark": {
+    "file": "icon-dark.svg",
+    "sha256": "c41f0e9d8b7a69584736251403f2e1d0cbba99887766554433221100ffeeddcc"
+  },
   "artifacts": [
     {
       "os": "linux",

@@ -3,7 +3,7 @@ import io
 import os
 import unittest
 
-from fakes import SHELLY, SHELLY_REPO, FakeGitHub, Store
+from fakes import SHELLY, SHELLY_REPO, SVG_ICON, FakeGitHub, Store, icon_ref
 
 import store
 import withdraw
@@ -81,6 +81,32 @@ class Withdraw(unittest.TestCase):
         withdraw.withdraw(s.index, SHELLY, "0.1.0", "Some reason that is long enough.", "2027-01-03")
         with self.assertRaisesRegex(ValueError, "already withdrawn"):
             withdraw.withdraw(s.index, SHELLY, "0.1.0", "Some reason that is long enough.", "2027-01-04")
+
+    def test_an_icon_is_removed_and_stays_removed(self):
+        s, gh = listed(self, versions=())
+        gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", files={"icon.svg": SVG_ICON}, icon=icon_ref("icon.svg", SVG_ICON))
+        s.run(gh)
+        path = os.path.join(s.dir, "public", "index.json")
+        store.save_json(path, s.index)
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        self.assertEqual(withdraw.main([path, SHELLY, "--remove-icon", "--dry-run"]), 0)
+        self.assertEqual(s.icon_files(), {"plugin.shelly.svg": SVG_ICON}, "a dry run removes nothing")
+        self.assertEqual(withdraw.main([path, SHELLY, "--remove-icon"]), 0)
+        s.index = store.load_index(path)
+        entry = store.plugin_entry(s.index, SHELLY)
+        self.assertNotIn("icon", entry)
+        self.assertEqual(s.icon_files(), {})
+        self.assertEqual(s.versions(SHELLY), ["0.1.0"], "the plugin stays listed")
+        self.assertNotIn("withdrawn", entry)
+        gh.downloads.clear()
+        s.run(gh)
+        self.assertEqual((gh.downloads, s.icon_files()), ([], {}), "the next hour does not bring it back")
+        with self.assertRaises(SystemExit):
+            withdraw.main([path, SHELLY, "--remove-icon"])  # it has none now
+        # A later release may bring another.
+        gh.release_plugin(SHELLY_REPO, SHELLY, "0.2.0", files={"icon.svg": SVG_ICON}, icon=icon_ref("icon.svg", SVG_ICON))
+        s.run(gh)
+        self.assertEqual(store.plugin_entry(s.index, SHELLY)["icon_version"], "0.2.0")
 
     def test_the_command(self):
         s, _ = listed(self)

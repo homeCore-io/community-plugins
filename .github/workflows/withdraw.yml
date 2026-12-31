@@ -4,6 +4,9 @@
 # stays in the index, flagged with the reason and the date: the site shows it,
 # homeCore no longer installs it and tells the houses that have it. A
 # withdrawn plugin gets no new versions. See RULES.md for when to use it.
+#
+# `remove_icon` withdraws nothing: it takes the plugin's icon off its listing,
+# for when the icon's owner asks.
 name: Withdraw a version or a plugin
 on:
   workflow_dispatch:
@@ -12,6 +15,7 @@ on:
       version: { description: 'One version, such as 0.3.0. Blank: the whole plugin', default: '' }
       reason: { description: 'Why, in one line. People who have the plugin read this', default: '' }
       restore: { description: 'Undo a withdrawal made by mistake (no reason needed)', type: boolean, default: false }
+      remove_icon: { description: 'Only take the icon of the plugin away (no version, no reason)', type: boolean, default: false }
       apply: { description: 'Write it (off: only say what would happen)', type: boolean, default: false }
 permissions:
   contents: write
@@ -39,11 +43,16 @@ jobs:
           VERSION: ${{ inputs.version }}
           REASON: ${{ inputs.reason }}
           RESTORE: ${{ inputs.restore }}
+          REMOVE_ICON: ${{ inputs.remove_icon }}
         run: |
           set -euo pipefail
           args=(public/index.json "$PLUGIN_ID")
-          [ -z "$VERSION" ] || args+=(--version "$VERSION")
-          if [ "$RESTORE" = "true" ]; then args+=(--restore); else args+=(--reason "$REASON"); fi
+          if [ "$REMOVE_ICON" = "true" ]; then
+            args+=(--remove-icon)
+          else
+            [ -z "$VERSION" ] || args+=(--version "$VERSION")
+            if [ "$RESTORE" = "true" ]; then args+=(--restore); else args+=(--reason "$REASON"); fi
+          fi
           printf '%s\0' "${args[@]}" > "$RUNNER_TEMP/withdraw-args"
 
       - name: What would happen
@@ -56,16 +65,19 @@ jobs:
           PLUGIN_ID: ${{ inputs.plugin_id }}
           VERSION: ${{ inputs.version }}
           RESTORE: ${{ inputs.restore }}
+          REMOVE_ICON: ${{ inputs.remove_icon }}
           COMMUNITY_STORE_SECRET_KEY: ${{ secrets.COMMUNITY_STORE_SECRET_KEY }}
         run: |
           set -euo pipefail
           git config user.name  "homecore-community-store[bot]"
           git config user.email "community-store@users.noreply.github.com"
           verb="withdraw"; [ "$RESTORE" != "true" ] || verb="restore"
+          [ "$REMOVE_ICON" != "true" ] || { verb="remove the icon of"; VERSION=""; }
           for attempt in 1 2 3 4 5; do
             xargs -0 -a "$RUNNER_TEMP/withdraw-args" python scripts/withdraw.py
             python scripts/sign.py public/index.json
-            git add public/index.json public/index.json.sig
+            mkdir -p public/icons
+            git add -A public/index.json public/index.json.sig public/icons
             git commit -q -m "store: ${verb} ${PLUGIN_ID} ${VERSION}"
             if git push -q; then
               echo "changed=true" >> "$GITHUB_OUTPUT"

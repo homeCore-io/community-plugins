@@ -4,11 +4,16 @@
     python scripts/withdraw.py public/index.json <id> --reason "…" [--version V]
                                [--date YYYY-MM-DD] [--dry-run]
     python scripts/withdraw.py public/index.json <id> [--version V] --restore
+    python scripts/withdraw.py public/index.json <id> --remove-icon
 
 Nothing leaves the index: the entry stays, flagged with the reason and the
 date, so the site can show why and homeCore can tell the houses that have it.
 A withdrawn version keeps no `artifacts` (they move under `withdrawn`), so no
 homeCore can install it, new or old. A withdrawn plugin gets no new versions.
+
+--remove-icon takes a plugin's icon off the listing and out of icons/ beside
+the index, as RULES.md says happens when its owner asks. The plugin stays
+listed, and shows no icon until a later release brings one.
 
 Sign the index afterwards (sign.py): the signature covers the exact bytes.
 """
@@ -19,6 +24,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import store  # noqa: E402
+import discover  # noqa: E402
 from discover import withdraw_plugin, withdraw_version  # noqa: E402
 
 REASON_LEN = (10, 300)
@@ -69,6 +75,22 @@ def restore(index, plugin_id, version):
     return f"{plugin_id} {version} restored"
 
 
+def remove_icon(index, plugin_id, icons_dir):
+    """Take the plugin's icon away. `icons_dir` is where its files are; None
+    leaves the files (a dry run)."""
+    entry = store.plugin_entry(index, plugin_id)
+    if entry is None:
+        raise ValueError(f"{plugin_id} is not in the index")
+    if not discover.remove_icon(entry, icons_dir):
+        raise ValueError(f"{plugin_id} has no icon")
+    # Nothing already listed may bring it back: only a release newer than
+    # every listed version.
+    entry["icon_version"] = max((v["version"] for v in entry["versions"]), key=store.version_key)
+    entry.pop("icon_retry", None)
+    entry.pop("icon_problems", None)
+    return f"the icon of {plugin_id} removed; the plugin stays listed and a later release may bring another"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Mark a version or a whole plugin withdrawn.")
     ap.add_argument("path")
@@ -77,6 +99,7 @@ def main(argv=None):
     ap.add_argument("--reason", help="shown on the site and in homeCore's alert")
     ap.add_argument("--date", help="YYYY-MM-DD; default is today in UTC")
     ap.add_argument("--restore", action="store_true", help="undo a withdrawal")
+    ap.add_argument("--remove-icon", action="store_true", help="take the plugin's icon away and withdraw nothing")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args(argv)
 
@@ -86,7 +109,10 @@ def main(argv=None):
         sys.exit(f"error: the date `{date}` is not YYYY-MM-DD. Give it as 2026-12-30")
     index = store.load_index(args.path)
     try:
-        if args.restore:
+        if args.remove_icon:
+            icons_dir = os.path.join(os.path.dirname(os.path.abspath(args.path)), "icons")
+            said = remove_icon(index, args.plugin_id, None if args.dry_run else icons_dir)
+        elif args.restore:
             said = restore(index, args.plugin_id, version)
         else:
             if not store.plain_line(args.reason, *REASON_LEN):
