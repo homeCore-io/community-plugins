@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sign the store's index, or check its signature.
+"""Sign this site's index, or check its signature.
 
     COMMUNITY_STORE_SECRET_KEY=<base64 seed> python scripts/sign.py [public/index.json]
     python scripts/sign.py --verify [public/index.json]

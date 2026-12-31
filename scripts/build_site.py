@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the store's site into public/ from the index.
+"""Build the site into public/ from the index.
 
     python scripts/build_site.py [--index public/index.json] [--status public/status.json]
                                  [--out public] [--docs .] [--icons public/icons]
@@ -188,7 +188,7 @@ def page(title, body, root, current="", script=False, description=""):
         '<meta name="referrer" content="no-referrer">'
         f'<link href="{e(FONTS)}" rel="stylesheet">'
         f"<style>{CSS}</style></head><body><div class=\"wrap\"><div class=\"shell\">"
-        f'<header class="top"><a class="brand" href="{e(root)}index.html">homeCore <span>community store</span></a><nav>{nav}</nav></header>'
+        f'<header class="top"><a class="brand" href="{e(root)}index.html">homeCore <span>community plugins</span></a><nav>{nav}</nav></header>'
         f"<main>{body}</main>"
         '<footer><p class="cap">Plugins here are made and listed by their authors. '
         "homeCore hosts this list but does not review, test or vouch for what is on it.</p></footer>"
@@ -214,7 +214,7 @@ def time_tag(stamp, relative=False):
 
 
 def short_name(plugin):
-    """The plugin's folder name, or None when its id is not one the store
+    """The plugin's folder name, or None when its id is not one this site
     could have written. Never trust it into a path otherwise."""
     pid = plugin.get("id")
     if not isinstance(pid, str) or not store.ID_RE.fullmatch(pid):
@@ -330,12 +330,12 @@ def browse_page(plugins):
         '<p class="lede">Made and listed by their authors. homeCore hosts this list but does not review, test or vouch for what is on it.</p>'
         f'<div class="filters" hidden><input class="search" type="search" placeholder="{e(label)}" aria-label="{e(label)}">{chips}</div></div>'
         f"{listing}"
-        '<div class="use"><div><b>Use this store in homeCore</b>'
-        '<p class="cap">Settings, Plugins, Stores, then add the community store. '
+        '<div class="use"><div><b>Use this site in homeCore</b>'
+        '<p class="cap">Settings, Plugins, Sources, then add homeCore community plugins. '
         "Plugins are installed from inside homeCore, not from this site.</p></div>"
-        '<a class="btn" href="rules/index.html#how-the-store-works">How it works</a></div>'
+        '<a class="btn" href="rules/index.html#how-this-site-works">How it works</a></div>'
     )
-    return page("homeCore community store", body, "", current="index.html", script=True)
+    return page("homeCore community plugins", body, "", current="index.html", script=True)
 
 
 # --- one plugin -----------------------------------------------------------------
@@ -443,13 +443,13 @@ def plugin_page(p):
         '<p class="lab">Versions</p>'
         f'<div class="box">{"".join(version_row(v) for v in versions) or "<p class=\"ver cap\">No version is listed yet.</p>"}</div>'
         '<p class="cap">Open a version to see its files and their full sha256. Install it from inside homeCore: '
-        "Settings, Plugins, Stores.</p>"
+        "Settings, Plugins, Sources.</p>"
         '</div><div class="side">'
         f'<div class="box facts"><div class="badges">{source_tag(p)}{GONE_TAG if gone else ""}</div><dl>{facts_html}</dl></div>'
         f'<div class="actions"><a class="btn" href="{e(report_url(p))}" rel="nofollow noopener">Report this plugin</a></div>'
         "</div></div>"
     )
-    return page(f"{p.get('name', '')}: homeCore community store", body, "../../",
+    return page(f"{p.get('name', '')}: homeCore community plugins", body, "../../",
                 description=f"{p.get('description', '')} Listed by its author, not reviewed by homeCore.")
 
 
@@ -565,14 +565,14 @@ def list_page(contributing):
         '<p class="cap">The whole registration. Each step is written out below.</p></div></div>'
         f'<hr class="rule"><div class="prose">{markdown(rest, "../")}</div>'
     )
-    return page("List your plugin: homeCore community store", body, "../", current="list-your-plugin/index.html",
-                description="How to list a plugin in the homeCore community store: build, release on GitHub, register once.")
+    return page("List your plugin: homeCore community plugins", body, "../", current="list-your-plugin/index.html",
+                description="How to list a plugin in the homeCore community plugins: build, release on GitHub, register once.")
 
 
 def rules_page(rules):
     body = f'<div class="prose">{markdown(rules, "../")}</div>'
-    return page("Rules: homeCore community store", body, "../", current="rules/index.html",
-                description="The rules of the homeCore community store: what may be listed, reports and withdrawal.")
+    return page("Rules: homeCore community plugins", body, "../", current="rules/index.html",
+                description="The rules of the homeCore community plugins: what may be listed, reports and withdrawal.")
 
 
 def status_page(status):
@@ -594,11 +594,11 @@ def status_page(status):
         )
     body = (
         '<div class="hero"><h1 class="h2">Status</h1>'
-        '<p class="lede">For authors: what the store found in each registered repo the last time it looked, '
+        '<p class="lede">For authors: what this site found in each registered repo the last time it looked, '
         "and why a release was not listed. The same as <a href=\"../status.json\">status.json</a>.</p></div>"
         f'<div class="pad"><div class="box">{"".join(rows) or "<p class=\"st cap\">No plugin is registered yet.</p>"}</div></div>'
     )
-    return page("Status: homeCore community store", body, "../")
+    return page("Status: homeCore community plugins", body, "../")
 
 
 # --- building ---------------------------------------------------------------------
@@ -658,7 +658,7 @@ def build(index, status, out, docs, log=print, icons=None):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Build the store's site.")
+    ap = argparse.ArgumentParser(description="Build the site.")
     ap.add_argument("--index", default="public/index.json")
     ap.add_argument("--status", default="public/status.json")
     ap.add_argument("--out", default="public")

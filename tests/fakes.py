@@ -129,7 +129,7 @@ class FakeGitHub:
 
 
 class Store:
-    """A throwaway copy of the store: plugins/ from the fixtures, an empty index."""
+    """A throwaway copy of this site: plugins/ from the fixtures, an empty index."""
 
     def __init__(self, test, with_fixtures=True):
         self.dir = tempfile.mkdtemp(prefix="store-test-")

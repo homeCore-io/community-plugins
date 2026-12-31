@@ -1,7 +1,7 @@
 """Whether a file may be a plugin's icon.
 
 The same rules homeCore applies when it installs a package or shows a Catalog
-icon (core: crates/hc-api/src/plugin_icon.rs). The community store carries a
+icon (core: crates/hc-api/src/plugin_icon.rs). The community plugins site carries a
 copy of this file. Change all three together.
 
 An icon is SVG or PNG, told from its bytes, never its name.

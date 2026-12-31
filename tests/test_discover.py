@@ -241,7 +241,7 @@ class Hostile(unittest.TestCase):
         _, status = s.run(gh)
         self.assertEqual(s.problems(status, SHELLY), ["sha256-mismatch"])
         self.assertEqual([u for u in gh.downloads if u.endswith(".tar.zst")], [], "GitHub's own digest was enough")
-        # An API answer without digests: the store finds out by downloading.
+        # An API answer without digests: this site finds out by downloading.
         for a in release["assets"]:
             a.pop("digest", None)
         _, status = s.run(gh)
@@ -630,7 +630,7 @@ class Icons(unittest.TestCase):
         lie = {"file": "icon.svg", "sha256": "0" * 64}
         s, gh, p = self.bad("icon-sha256-mismatch", {"icon.svg": SVG_ICON}, icon=lie)
         self.assertEqual([u for u in gh.downloads if u.endswith("icon.svg")], [], "GitHub's own digest was enough")
-        # An API answer without digests: the store finds out by downloading.
+        # An API answer without digests: this site finds out by downloading.
         s, gh = Store(self), github()
         release, _ = gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", files={"icon.svg": SVG_ICON}, icon=lie)
         for a in release["assets"]:
@@ -857,7 +857,7 @@ class Command(unittest.TestCase):
             first = f.read()
         index = json.loads(first)
         self.assertEqual(index["plugins"][0]["versions"][0]["version"], "0.1.0")
-        self.assertEqual(index["store"]["key_id"], "community-1")
+        self.assertEqual(index["source"]["key_id"], "community-1")
         with open(paths["status"]) as f:
             self.assertEqual(json.load(f)["plugins"][SHELLY]["state"], "listed")
         # Again, a day later: not one byte of the index changes, so neither
@@ -875,7 +875,7 @@ class Registrations(unittest.TestCase):
         os.remove(os.path.join(s.plugins, "shelly.toml"))
         _, status = s.run(gh, today="2027-02-01")
         entry = store.plugin_entry(s.index, SHELLY)
-        self.assertEqual(entry["withdrawn"], {"reason": "Its registration was removed from the store.", "date": "2027-02-01"})
+        self.assertEqual(entry["withdrawn"], {"reason": "Its registration was removed from this site.", "date": "2027-02-01"})
         self.assertEqual(entry["versions"][0]["artifacts"], [])
         self.assertEqual(status["plugins"][SHELLY]["state"], "withdrawn")
 

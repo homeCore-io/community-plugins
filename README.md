@@ -1,7 +1,7 @@
-# homeCore community store
+# homeCore community plugins
 
 Plugins for homeCore, made and listed by their authors, at
-**[store.homecore.io](https://store.homecore.io)**.
+**[plugins.homecore.io](https://plugins.homecore.io)**.
 
 homeCore hosts this list. It does not review, test or vouch for what is on
 it. Every listing says so: "listed by its author, not reviewed by homeCore".
@@ -12,7 +12,7 @@ it. Every listing says so: "listed by its author, not reviewed by homeCore".
 
 ## How it works
 
-The store is a static, signed index on GitHub Pages, modelled on homeCore's
+This site is a static, signed index on GitHub Pages, modelled on homeCore's
 own [registry](https://github.com/homeCore-io/registry). There is no server.
 
 1. **Register once.** An author opens a pull request adding
@@ -21,27 +21,27 @@ own [registry](https://github.com/homeCore-io/registry). There is no server.
    maintainer approves the listing, never the code.
 2. **Releases are found.** Once an hour `discover.yml` reads each registered
    repo's GitHub releases. A release carries its packages and a small
-   manifest, `homecore-plugin.json`, that says what they are. The store
+   manifest, `homecore-plugin.json`, that says what they are. This site
    downloads each package once, works out its sha256 itself, and lists the
    version when it matches the manifest. Nothing is unpacked or run. A
-   release may also carry the plugin's icon, which the store checks and
+   release may also carry the plugin's icon, which this site checks and
    keeps a copy of.
 3. **The index is signed.** `public/index.json` gets a detached ed25519
-   signature, `index.json.sig`, over its exact bytes, made with this store's
+   signature, `index.json.sig`, over its exact bytes, made with this site's
    own key (`community-1`, not the registry's).
 4. **The site is built** from the same index and deployed with it.
 
-homeCore knows this store's address and public key, but the store is off
+homeCore knows this site's address and public key, but this site is off
 until an admin turns it on. It then fetches `index.json` and `index.json.sig`,
 checks the signature, and checks each package's sha256 before unpacking it.
 
-The store holds no packages. They stay on the author's release page; the index
+This site holds no packages. They stay on the author's release page; the index
 lists only addresses of the form
 `https://github.com/<registered owner>/<registered repo>/releases/download/…`.
 Icons are the one thing it does hold: small pictures in `public/icons/`, so
 homeCore and the site never load one from an author's repo.
 
-### What the store's signature means
+### What this site's signature means
 
 "This file is a release of the registered repo, and these are its bytes."
 Not that the plugin is safe, and not that it works. homeCore pins an installed
@@ -53,11 +53,11 @@ an update for it.
 `scripts/discover.py`, with a test for each in `tests/test_discover.py`:
 
 - only https addresses under the registered repo's releases, built by the
-  store from checked parts; nothing in a manifest can point elsewhere;
+  site from checked parts; nothing in a manifest can point elsewhere;
 - the manifest is 64 KiB at most, a package 128 MiB, and a download is cut
   off one piece past the size the manifest states;
 - timeouts on every request, and a deadline for each download;
-- the sha256 is the one the store computed; a manifest that says otherwise is
+- the sha256 is the one this site computed; a manifest that says otherwise is
   refused;
 - the manifest's id must be the registration's;
 - versions are `MAJOR.MINOR.PATCH`, match the release's tag, and are **never
@@ -76,7 +76,7 @@ an update for it.
 
 Every refusal is logged with what was refused, why, and what the author
 should do, and is kept in `public/status.json`
-([status page](https://store.homecore.io/status/index.html)).
+([status page](https://plugins.homecore.io/status/index.html)).
 
 The half of discovery that reads what authors publish (`find`) runs with a
 read-only token and no secret. The half that holds the signing key
@@ -111,10 +111,10 @@ A reader that knows only the registry's fields reads it unchanged.
 ```json
 {
   "schema": "1",
-  "store": { "id": "community", "name": "homeCore community store",
-             "url": "https://store.homecore.io",
+  "source": { "id": "community", "name": "homeCore community plugins",
+             "url": "https://plugins.homecore.io",
              "description": "Plugins listed by their authors. homeCore does not review them.",
-             "rules": "https://store.homecore.io/rules/",
+             "rules": "https://plugins.homecore.io/rules/",
              "key_id": "community-1", "artifact_hosts": ["github.com"],
              "serial": 412, "generated": "2026-12-30T18:04:11Z" },
   "plugins": [
@@ -138,7 +138,7 @@ A reader that knows only the registry's fields reads it unchanged.
 }
 ```
 
-- **`store`** is the store about itself, and what homeCore shows an admin
+- **`source`** is this site about itself, and what homeCore shows an admin
   who adds it: `name`, `description` and a link to `rules`. `artifact_hosts`
   names the only hosts a package may be on; homeCore leaves out an entry
   whose package is anywhere else. `serial` goes up by one each time the
@@ -153,12 +153,12 @@ A reader that knows only the registry's fields reads it unchanged.
   has one: `path` (relative to `index.json`, always
   `icons/<id>.svg|png` or `icons/<id>-dark.svg|png`), `sha256`, `size` and
   `type` (`image/svg+xml` or `image/png`). homeCore checks the sha256 and the
-  size, and the icon rules again. Beside them, for the store's own use:
+  size, and the icon rules again. Beside them, for this site's own use:
   `icon_version` (the version the icon came from; a newer one with a good
   icon replaces it), `icon_problems` (what was wrong with the newest
   version's icon, shown on the status page) and `icon_retry` (a version
   whose icon could not be downloaded, read again at the next run). Versions
-  are never read again, so this is all the store remembers about icons.
+  are never read again, so this is all this site remembers about icons.
 - Added to a version: `published` (when GitHub says the release was
   published), `tag`, `asks` (device files and TCP ports the plugin asks for),
   and `withdrawn` when it is.
@@ -200,17 +200,17 @@ runs hourly and fails, saying why, until the key is in place.
 
 1. **Make the key.** `bash scripts/gen-key.sh` on your own machine (needs
    `pip install cryptography`). It prints a private seed and a public key.
-   This is a new key for this store. Do not reuse the registry's.
+   This is a new key for this site. Do not reuse the registry's.
 2. **Store the secret.** Repo → Settings → Secrets and variables → Actions →
    New repository secret: **`COMMUNITY_STORE_SECRET_KEY`** = the private seed.
    Never commit it or paste it anywhere else.
 3. **Publish the public key.** Replace the whole of `public/pubkey.txt` with
    the public key, commit, push. The same key goes into homeCore as the
-   built-in community store's key.
+   built-in community plugins's key.
 4. **Pages.** Repo → Settings → Pages → Source = **GitHub Actions**.
 5. **DNS.** At the DNS provider for homecore.io add
-   `store  CNAME  homecore-io.github.io.` Then Settings → Pages → Custom
-   domain = `store.homecore.io` (it matches `public/CNAME`), wait for the
+   `plugins  CNAME  homecore-io.github.io.` Then Settings → Pages → Custom
+   domain = `plugins.homecore.io` (it matches `public/CNAME`), wait for the
    check, and tick **Enforce HTTPS**. Verify the domain for the organization
    (Organization → Settings → Pages) so nobody else can claim it.
 6. **Protect `main`.** Require a pull request and the "Check registrations"
@@ -218,26 +218,26 @@ runs hourly and fails, saying why, until the key is in place.
    requests" off. The workflows push the index to `main` themselves: allow
    that for the Actions bot in the ruleset, or the hourly run cannot commit.
 7. **First run.** Actions → "List new releases" → Run workflow. It signs the
-   empty index and starts "Deploy the store to Pages".
-8. **Check.** `https://store.homecore.io/index.json`, `/index.json.sig` and
+   empty index and starts "Deploy the site to Pages".
+8. **Check.** `https://plugins.homecore.io/index.json`, `/index.json.sig` and
    `/pubkey.txt` resolve, and `python3 scripts/sign.py --verify` passes on a
    fresh clone.
 
 If the index is right on `main` but not served, run **Actions → "Deploy the
-store to Pages"** by hand. If listing has stopped, check that the schedule of
+site to Pages"** by hand. If listing has stopped, check that the schedule of
 "List new releases" is still on: GitHub turns schedules off in a repo with no
 commits for 60 days.
 
 ### Losing or replacing the key
 
-A new key means every homeCore that has the old one refuses the store until
+A new key means every homeCore that has the old one refuses this site until
 it learns the new one. Make the new pair, replace the secret and
 `pubkey.txt`, run "List new releases" to sign again, and ship the new public
 key in a homeCore release. Whether the key's name moves to `community-2`
 (`KEY_ID` in `scripts/store.py`, and the `key_id` of every artifact) is to be
 settled with homeCore's side first: it is what homeCore shows as the signer.
 
-## Working on the store
+## Working on this site
 
 ```sh
 python3 -m unittest discover -s tests -t tests   # no network, standard library only

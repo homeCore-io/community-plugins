@@ -1,9 +1,9 @@
-# Listing a plugin in the homeCore community store
+# Listing a plugin in the homeCore community plugins
 
 You build the plugin, release it on GitHub, and register it here once. After
 that every new release in your repo is listed by itself, within the hour.
 
-The store holds no packages. Yours stay on your repo's release page; the store
+This site holds no packages. Yours stay on your repo's release page; this site
 lists where they are and their sha256, and signs that list.
 
 ## 1. Build it
@@ -22,7 +22,7 @@ homeCore's own registry has, and neither the id nor the name may contain
 Your repo must be public, also when the plugin is closed source: the releases
 are downloaded from it by every house that installs the plugin.
 
-A release the store can list has, as release assets:
+A release this site can list has, as release assets:
 
 - one package per CPU, named `<id>-<version>-<os>-<arch>.tar.zst`, in the
   shape homeCore installs (`plugin.toml` and the program at its top level);
@@ -191,14 +191,14 @@ its sha256:
 - Draw it for a 40 px tile: one simple shape reads better than small text.
 - It must be yours to use; see "Icons" in the [rules](RULES.md).
 
-The store checks the icon and keeps its own copy. An icon that is refused
+This site checks the icon and keeps its own copy. An icon that is refused
 does not stop the version from being listed: the listing keeps the icon it
 had, or shows none, and the reason is on the
-[status page](https://store.homecore.io/status/index.html). The icon shown is
+[status page](https://plugins.homecore.io/status/index.html). The icon shown is
 the one from your newest release that has a good one, so a fix arrives with
 your next release.
 
-Upload the manifest last, after the packages and the icon. The store downloads each
+Upload the manifest last, after the packages and the icon. This site downloads each
 package once to work out the sha256 itself and lists the version only when it
 matches. It never unpacks or runs anything.
 
@@ -207,7 +207,7 @@ Drafts and pre-releases are not listed.
 ## 3. Register once
 
 Open a pull request on
-[homeCore-io/community-store](https://github.com/homeCore-io/community-store)
+[homeCore-io/community-plugins](https://github.com/homeCore-io/community-plugins)
 that adds one file, `plugins/<name>.toml`, where `<name>` is your id without
 `plugin.`:
 
@@ -249,13 +249,13 @@ python3 scripts/validate.py --check-repo --only plugins/shelly.toml
 
 ## 4. Keep releasing
 
-Tag a new version and release it the same way. The store looks at every
+Tag a new version and release it the same way. This site looks at every
 registered repo once an hour and lists what is new. No pull request per
 version, and no waiting period.
 
 A version is never replaced once it is listed. If a package was wrong, release
 a new version. If a release was not listed, the reason is on the
-[status page](https://store.homecore.io/status/index.html), with what to do
+[status page](https://plugins.homecore.io/status/index.html), with what to do
 about it.
 
 To change your listing's name, description, category, license or contact,

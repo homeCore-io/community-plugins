@@ -10,7 +10,7 @@ request but this repo's own scripts as they are on the pull request's branch.
 
   --official    the official registry's index.json, as a file or an https
                 address. A plugin id it lists cannot be registered here.
-  --index       this store's index. A listed plugin's repo cannot change: a
+  --index       this site's index. A listed plugin's repo cannot change: a
                 repo that changed hands registers again. Every package it
                 lists must say where it runs in the shape homeCore takes.
   --check-repo  also ask GitHub whether each repo is public and has a release
@@ -72,7 +72,7 @@ def validate(plugins_dir, official_ids=None, index=None):
 
 def check_index(index):
     """Problems in what the index lists: every package says where it runs in
-    the one shape homeCore takes, once per place. homeCore refuses a store's
+    the one shape homeCore takes, once per place. homeCore refuses a source's
     whole list over a single package that does not, so one bad entry would
     take every community plugin out of every house's Catalog."""
     import discover
@@ -144,7 +144,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Check the registrations in plugins/.")
     ap.add_argument("--plugins", default="plugins")
     ap.add_argument("--official", help="official registry index.json: a file or an https address")
-    ap.add_argument("--index", help="this store's index.json")
+    ap.add_argument("--index", help="this site's index.json")
     ap.add_argument("--check-repo", action="store_true", help="ask GitHub about each repo (network)")
     ap.add_argument("--only", nargs="*", default=None, help="with --check-repo: only these registration files")
     args = ap.parse_args(argv)

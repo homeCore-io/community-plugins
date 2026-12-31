@@ -78,13 +78,13 @@ class Site(unittest.TestCase):
             "plugin/shelly/index.html", "rules/index.html", "status/index.html"])
         browse = pages["index.html"]
         for text in ("Plugins from the community", "Shelly Dimmer", "by dana · Lighting", "Open source", "Closed source",
-                     "Search 2 plugins", "Open source only", "Use this store in homeCore", 'href="plugin/shelly/index.html"'):
+                     "Search 2 plugins", "Open source only", "Use this site in homeCore", 'href="plugin/shelly/index.html"'):
             self.assertIn(text, browse)
         one = pages["plugin/shelly/index.html"]
         sha = store.plugin_entry(index, SHELLY)["versions"][0]["artifacts"][0]["sha256"]
         for text in ("Not made or reviewed by homeCore.", "needs homeCore 0.3.26", sha, "github.com/dana/hc-shelly",
                      "MIT", "plugin.shelly", "Dec 30, 2026", "/dev/ttyUSB0", "Listens on port 8765", "Report this plugin",
-                     "https://github.com/homeCore-io/community-store/issues/new?template=report.yml&amp;title=Report%3A+plugin.shelly&amp;plugin=plugin.shelly"):
+                     "https://github.com/homeCore-io/community-plugins/issues/new?template=report.yml&amp;title=Report%3A+plugin.shelly&amp;plugin=plugin.shelly"):
             self.assertIn(text, one)
         self.assertIn("Nothing beyond the network", pages["plugin/enphase/index.html"])
         self.assertIn("mailto:support@solarfan.example", pages["plugin/enphase/index.html"])
@@ -94,7 +94,7 @@ class Site(unittest.TestCase):
             self.assertIn(text, listing)
         for text in ("No passing off", "Withdrawal", "Closed source is allowed", "A repo that changes hands", "No review, no warranty"):
             self.assertIn(text, pages["rules/index.html"])
-        self.assertIn('id="how-the-store-works"', pages["rules/index.html"])
+        self.assertIn('id="how-this-site-works"', pages["rules/index.html"])
 
     def test_a_version_says_which_plugin_runtime_it_runs_on_and_a_refusal_ends(self):
         node = {"version": "0.2.0", "artifacts": [
@@ -176,7 +176,7 @@ class Site(unittest.TestCase):
                 self.assertNotIn("script", page.tags)
                 for link in page.links:
                     self.assertTrue(link.startswith(("../../", "https://homecore.io", "https://fonts.googleapis.com/",
-                                                     "https://github.com/homeCore-io/community-store/issues/new?")), link)
+                                                     "https://github.com/homeCore-io/community-plugins/issues/new?")), link)
 
     def test_a_name_that_would_leave_the_folder_gets_no_page(self):
         for bad in ("plugin.../../../../escaped", "plugin./etc/passwd", "plugin.a/b", "../x", "plugin.", "plugin.UPPER",
@@ -275,11 +275,11 @@ class Site(unittest.TestCase):
 
     def test_the_committed_public_folder(self):
         with open(os.path.join(ROOT, "public", "CNAME"), encoding="utf-8") as f:
-            self.assertEqual(f.read(), "store.homecore.io\n")
+            self.assertEqual(f.read(), "plugins.homecore.io\n")
         with open(os.path.join(ROOT, "public", "index.json"), encoding="utf-8") as f:
             index = json.load(f)
         self.assertEqual(index["schema"], "1")
-        self.assertEqual(index["store"]["key_id"], "community-1")
+        self.assertEqual(index["source"]["key_id"], "community-1")
 
 
 if __name__ == "__main__":

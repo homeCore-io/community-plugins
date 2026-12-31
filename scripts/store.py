@@ -1,4 +1,4 @@
-"""What the community store's scripts share: the registration format, the
+"""What the community plugins site's scripts share: the registration format, the
 index file, version ordering and the wording of a problem.
 
 Standard library only. Nothing here touches the network.
@@ -10,12 +10,12 @@ import os
 import re
 import tomllib
 
-STORE_REPO = "homeCore-io/community-store"
-STORE_URL = "https://store.homecore.io"
-STORE_NAME = "homeCore community store"
+STORE_REPO = "homeCore-io/community-plugins"
+STORE_URL = "https://plugins.homecore.io"
+STORE_NAME = "homeCore community plugins"
 KEY_ID = "community-1"
-# What the store says about itself in its index. homeCore shows the
-# description and links the rules when an admin adds the store.
+# What this site says about itself in its index. homeCore shows the
+# description and links the rules when an admin adds this site.
 STORE_DESCRIPTION = "Plugins listed by their authors. homeCore does not review them."
 STORE_RULES = STORE_URL + "/rules/"
 # The only hosts a listed package may be on. homeCore refuses an entry whose
@@ -56,7 +56,7 @@ CONTACT_MAX = 200
 # everything but letters and digits removed, so "Home-Core" is caught too.
 PASSING_OFF = ("homecore", "official")
 # Names kept back so no listing can be mistaken for part of homeCore.
-RESERVED_NAMES = ("core", "local", "community", "store", "registry", "template", "system", "admin")
+RESERVED_NAMES = ("core", "local", "community", "source", "registry", "template", "system", "admin")
 
 
 class Problem(dict):
@@ -153,7 +153,7 @@ def check_registration(reg, file_name):
         )
     for key in reg:
         if key not in FIELDS:
-            bad("unknown-key", f"`{key}` is not a key the store knows", f"Remove it. The keys are: {', '.join(FIELDS)}")
+            bad("unknown-key", f"`{key}` is not a key this site knows", f"Remove it. The keys are: {', '.join(FIELDS)}")
     for key in REQUIRED:
         if key not in reg:
             bad("missing-key", f"`{key}` is missing", f"Add {key} = \"…\"")
@@ -281,7 +281,7 @@ version_key = functools.cmp_to_key(compare_versions)
 # --- the index --------------------------------------------------------------
 
 def store_block():
-    """The store about itself. `serial` only goes up and `generated` says when
+    """This site about itself. `serial` only goes up and `generated` says when
     the index last changed: `save_index` sets both. homeCore refuses an index
     whose serial is below the last one it accepted."""
     return {
@@ -293,7 +293,7 @@ def store_block():
 
 
 def empty_index():
-    return {"schema": "1", "store": store_block(), "plugins": []}
+    return {"schema": "1", "source": store_block(), "plugins": []}
 
 
 def load_index(path):
@@ -302,15 +302,15 @@ def load_index(path):
     with open(path, encoding="utf-8") as f:
         index = json.load(f)
     index.setdefault("schema", "1")
-    block = index.get("store") if isinstance(index.get("store"), dict) else {}
+    block = index.get("source") if isinstance(index.get("source"), dict) else {}
     # An index written before a field existed gets it; what the file says wins.
-    index["store"] = store_block() | block
+    index["source"] = store_block() | block
     index.setdefault("plugins", [])
     return index
 
 
 def _unstamped(index):
-    block = {k: v for k, v in index.get("store", {}).items() if k not in ("serial", "generated")}
+    block = {k: v for k, v in index.get("source", {}).items() if k not in ("serial", "generated")}
     return dict(index, store=block)
 
 
@@ -329,15 +329,15 @@ def save_index(path, index, now=None):
                 old = json.load(f)
             except ValueError:
                 old = None
-    had = old.get("store", {}) if isinstance(old, dict) and isinstance(old.get("store"), dict) else {}
+    had = old.get("source", {}) if isinstance(old, dict) and isinstance(old.get("source"), dict) else {}
     serial = had.get("serial") if type(had.get("serial")) is int and had.get("serial") >= 0 else 0
     if isinstance(old, dict) and _unstamped(old) == _unstamped(index) and serial > 0 and had.get("generated"):
-        index["store"]["serial"] = serial
-        index["store"]["generated"] = had["generated"]
+        index["source"]["serial"] = serial
+        index["source"]["generated"] = had["generated"]
         return False
     stamp = now or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    index["store"]["serial"] = serial + 1
-    index["store"]["generated"] = stamp
+    index["source"]["serial"] = serial + 1
+    index["source"]["generated"] = stamp
     return save_json(path, index)
 
 

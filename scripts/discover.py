@@ -67,7 +67,7 @@ TAG_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")
 FILE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,159}")
 # What a runtime package was built for: the interpreter series homeCore runs
 # it on, one dash, the platform. homeCore reads the series up to the first
-# dash and refuses a platform with a dash in it, and it refuses a store's
+# dash and refuses a platform with a dash in it, and it refuses a source's
 # whole list over one bad tag, so nothing else is ever listed.
 ABI_RE = {
     "node": re.compile(r"node[0-9]{1,3}-[a-z0-9_.]{1,39}"),
@@ -95,7 +95,7 @@ ARTIFACT_KEYS = ("os", "arch", "file", "sha256", "size")
 ICON_KEYS = ("icon", "icon_dark")
 ICON_NAMES = {"icon": "the icon", "icon_dark": "the dark icon"}
 ICON_FIX = "The version is listed all the same. Put the icon right in your next release"
-ICON_AGAIN = "The version is listed all the same. Nothing to do if the release is public: the store tries the icon again within the hour"
+ICON_AGAIN = "The version is listed all the same. Nothing to do if the release is public: this site tries the icon again within the hour"
 ICON_PROBLEMS_MAX = 4
 # Refusals that mean someone may be trying something. Printed as warnings.
 LOUD = ("changed-after-listing", "repo-replaced", "sha256-mismatch")
@@ -162,7 +162,7 @@ class GitHubFetch:
         req = urllib.request.Request(self.api + path, headers={
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
-            "User-Agent": "community-store-discover",
+            "User-Agent": "community-plugins-discover",
         })
         if self.token:
             req.add_header("Authorization", f"Bearer {self.token}")
@@ -191,7 +191,7 @@ class GitHubFetch:
         needs none, and a redirect must not carry one away."""
         if not _host_allowed(url):
             raise FetchError("only https addresses on github.com are downloaded")
-        req = urllib.request.Request(url, headers={"User-Agent": "community-store-discover"})
+        req = urllib.request.Request(url, headers={"User-Agent": "community-plugins-discover"})
         started = time.monotonic()
         try:
             with self._files.open(req, timeout=CONNECT_TIMEOUT_SECS) as r:
@@ -263,7 +263,7 @@ def check_icon_refs(m, reg, version, tag):
 
 def check_manifest(m, reg, tag, same_repo_ids=()):
     """(clean manifest, None) or (None, Problem). `clean` holds only what the
-    store understood, in its own shapes. (None, None) means the release is
+    site understood, in its own shapes. (None, None) means the release is
     another registered plugin's, in the same repo."""
     what = f"{reg['id']}: {MANIFEST_NAME} in release {tag}"
 
@@ -273,7 +273,7 @@ def check_manifest(m, reg, tag, same_repo_ids=()):
     if not isinstance(m, dict):
         return bad("manifest-shape", "it is not a JSON object", "Write it with the shared release workflow, or as the example in CONTRIBUTING.md")
     if m.get("manifest") != MANIFEST_VERSION:
-        return bad("manifest-version", f"\"manifest\" is {m.get('manifest')!r} and this store reads version {MANIFEST_VERSION}", f"Set \"manifest\": {MANIFEST_VERSION}")
+        return bad("manifest-version", f"\"manifest\" is {m.get('manifest')!r} and this site reads version {MANIFEST_VERSION}", f"Set \"manifest\": {MANIFEST_VERSION}")
     pid = m.get("id")
     if pid != reg["id"]:
         if isinstance(pid, str) and pid in same_repo_ids:
@@ -324,8 +324,8 @@ def check_manifest(m, reg, tag, same_repo_ids=()):
     for key in asks:
         if key not in ASK_KEYS:
             # Not ignored: what a plugin asks for is shown to the person
-            # installing it, and an ask the store cannot show would be hidden.
-            return bad("asks-unknown", f"it asks for `{store.clean(key)}`, which this store cannot show to the person installing it", f"A plugin can ask for: {', '.join(ASK_KEYS)}")
+            # installing it, and an ask this site cannot show would be hidden.
+            return bad("asks-unknown", f"it asks for `{store.clean(key)}`, which this site cannot show to the person installing it", f"A plugin can ask for: {', '.join(ASK_KEYS)}")
     devices = asks.get("devices", [])
     if (not isinstance(devices, list) or len(devices) > 8
             or not all(isinstance(d, str) and DEVICE_RE.fullmatch(d) and ".." not in d for d in devices)):
@@ -357,7 +357,7 @@ def check_manifest(m, reg, tag, same_repo_ids=()):
         if type(size) is not int or size < 1:
             return bad("size-format", f"the size of {file_name} is not a number of bytes", "Write the package's size in bytes")
         if size > PACKAGE_MAX_BYTES:
-            return bad("package-too-large", f"{file_name} is {size} bytes and the store lists packages up to {PACKAGE_MAX_BYTES} bytes", "Make the package smaller; if it truly needs more, open an issue on the store")
+            return bad("package-too-large", f"{file_name} is {size} bytes and this site lists packages up to {PACKAGE_MAX_BYTES} bytes", "Make the package smaller; if it truly needs more, open an issue on this site")
         clean_arts.append({"os": os_, "arch": arch, "file": file_name, "sha256": sha, "size": size})
     # One file may serve several arches (pure JavaScript). It must then be the
     # same file in every entry.
@@ -429,7 +429,7 @@ def _check_listed(reg, version, release, tag):
             problems.append(Problem(
                 "changed-after-listing", what,
                 f"the file on release {tag} is not the one that was listed (sha256 {art.get('sha256')}); "
-                "a listed version is never replaced, so the store still lists the first one and homeCore refuses the new bytes",
+                "a listed version is never replaced, so this site still lists the first one and homeCore refuses the new bytes",
                 "Put the original file back, or release the change as a new version",
                 release=tag))
     return problems
@@ -478,7 +478,7 @@ def fetch_icons(reg, m, release, tag, fetch):
             continue
         sha = hashlib.sha256(data).hexdigest()
         if sha != ref["sha256"]:
-            bad("icon-sha256-mismatch", f"the manifest says sha256 {ref['sha256']} and the file the store downloaded is {sha}")
+            bad("icon-sha256-mismatch", f"the manifest says sha256 {ref['sha256']} and the file this site downloaded is {sha}")
             continue
         try:
             icon_check.check_icon(data)
@@ -535,7 +535,7 @@ def find_version(reg, release, tag, fetch, same_repo_ids, listed):
         return None, [too_big], False
     except FetchError as e:
         return None, [Problem("download-failed", what_manifest, f"it could not be downloaded ({e})",
-                              "Nothing to do if the release is public: the store tries again within the hour",
+                              "Nothing to do if the release is public: this site tries again within the hour",
                               release=tag)], False
     try:
         parsed = json.loads(raw.decode("utf-8"))
@@ -549,7 +549,7 @@ def find_version(reg, release, tag, fetch, same_repo_ids, listed):
 
     version = m["version"]
     if version in listed:
-        # Another release offering a version the store already lists.
+        # Another release offering a version this site already lists.
         have = {store.artifact_slot(a): a.get("sha256") for a in store.listed_artifacts(listed[version])}
         for a in m["artifacts"]:
             slot = (a["os"], a["arch"], m["runtime"], m["abi"])
@@ -557,7 +557,7 @@ def find_version(reg, release, tag, fetch, same_repo_ids, listed):
                 return None, [Problem(
                     "changed-after-listing", f"{reg['id']} {version}",
                     f"release {tag} offers this version again with other bytes for {a['os']}/{a['arch']}; "
-                    "a listed version is never replaced, so the store still lists the first one",
+                    "a listed version is never replaced, so this site still lists the first one",
                     "Release the change as a new version",
                     release=tag)], False
         return None, [], False
@@ -599,7 +599,7 @@ def find_version(reg, release, tag, fetch, same_repo_ids, listed):
                                   release=tag)], True
         except FetchError as e:
             return None, [Problem("download-failed", what, f"it could not be downloaded ({e})",
-                                  "Nothing to do if the release is public: the store tries again within the hour",
+                                  "Nothing to do if the release is public: this site tries again within the hour",
                                   release=tag)], True
         if size != a["size"]:
             return None, [Problem("size-mismatch", what,
@@ -608,7 +608,7 @@ def find_version(reg, release, tag, fetch, same_repo_ids, listed):
                                   release=tag)], True
         if sha != a["sha256"]:
             return None, [Problem("sha256-mismatch", what,
-                                  f"the manifest says sha256 {a['sha256']} and the file the store downloaded is {sha}",
+                                  f"the manifest says sha256 {a['sha256']} and the file this site downloaded is {sha}",
                                   "The package was changed after the manifest was written, or the manifest is wrong. "
                                   "Release again as a new version with the shared release workflow",
                                   release=tag)], True
@@ -666,11 +666,11 @@ def find(regs, index, fetch, log=print):
         except FetchError as e:
             problems.append(Problem(
                 "repo-unreachable", pid, f"the releases of {reg['repo']} could not be read ({e})",
-                "Check the repo is public and still at that address. The store tries again within the hour"))
+                "Check the repo is public and still at that address. This site tries again within the hour"))
             continue
         if not isinstance(releases, list):
             problems.append(Problem("repo-unreachable", pid, f"GitHub's list of releases for {reg['repo']} is not a list",
-                                    "The store tries again within the hour"))
+                                    "This site tries again within the hour"))
             continue
 
         listed = {v["version"]: v for v in (entry or {}).get("versions", [])}
@@ -702,7 +702,7 @@ def find(regs, index, fetch, log=print):
                 if is_newest and not listed and not others:
                     problems.append(Problem(
                         "no-manifest", f"{pid}: release {tag}",
-                        f"it has no {MANIFEST_NAME}, so the store cannot tell what it holds",
+                        f"it has no {MANIFEST_NAME}, so this site cannot tell what it holds",
                         "Release with the shared release workflow (CONTRIBUTING.md, step 2), which uploads it beside the packages",
                         release=tag))
                 continue
@@ -768,10 +768,10 @@ def _check_repo(reg, entry, fetch):
         info = fetch.repo(owner, name)
     except FetchError as e:
         return Problem("repo-unreachable", pid, f"{reg['repo']} could not be read ({e})",
-                       "Check the repo is public and still at that address. The store tries again within the hour"), None
+                       "Check the repo is public and still at that address. This site tries again within the hour"), None
     if not isinstance(info, dict) or type(info.get("id")) is not int:
         return Problem("repo-unreachable", pid, f"GitHub's answer about {reg['repo']} has no repository number",
-                       "The store tries again within the hour"), None
+                       "This site tries again within the hour"), None
     if info.get("private"):
         return Problem("repo-private", pid, f"{reg['repo']} is private, so nobody could download its releases",
                        "Make the repo public. A closed source plugin still needs a public repo for its releases"), None
@@ -791,7 +791,7 @@ def _check_repo(reg, entry, fetch):
 # --- putting what was found into the index -----------------------------------
 
 def _sound_version(reg, v):
-    """Whether a found version is in the store's own shape and points only at
+    """Whether a found version is in this site's own shape and points only at
     the registered repo. `found` crosses from one job to the next as a file,
     so it is checked like anything else that arrives from outside."""
     try:
@@ -812,7 +812,7 @@ def _sound_version(reg, v):
 
 
 def _sound_icons(rec):
-    """A found icon record in the store's own shape: (icon bytes or None,
+    """A found icon record in this site's own shape: (icon bytes or None,
     dark icon bytes or None, problems, retry). Like a found version, it
     crossed from one job to the next as a file, so every icon is checked
     again here and nothing in it is taken on trust."""
@@ -919,7 +919,7 @@ def apply(index, found, regs, today, registered_names=None, log=print, icons_dir
         reg = regs.get(pid)
         v = new.get("version")
         if reg is None or not isinstance(v, dict) or not _sound_version(reg, v):
-            log(f"refused: a found version of {store.clean(pid)} is not in the store's shape or its registration is gone: "
+            log(f"refused: a found version of {store.clean(pid)} is not in this site's shape or its registration is gone: "
                 "nothing was listed. Run discovery again")
             continue
         entry = store.plugin_entry(index, pid)
@@ -967,7 +967,7 @@ def apply(index, found, regs, today, registered_names=None, log=print, icons_dir
     for entry in index["plugins"]:
         name = str(entry.get("id", ""))[len("plugin."):]
         if name not in registered_names and not entry.get("withdrawn"):
-            withdraw_plugin(entry, "Its registration was removed from the store.", today)
+            withdraw_plugin(entry, "Its registration was removed from this site.", today)
             log(f"withdrew {entry['id']}: plugins/{name}.toml is gone. Houses that have it are told; "
                 "put the file back and run withdraw.py --restore to list it again")
 

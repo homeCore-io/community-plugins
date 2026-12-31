@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: List your plugin
-    url: https://store.homecore.io/list-your-plugin/index.html
+    url: https://plugins.homecore.io/list-your-plugin/index.html
     about: How to register a plugin. It is a pull request, not an issue.
   - name: Why was my release not listed?
-    url: https://store.homecore.io/status/index.html
-    about: The status page says what the store found in each registered repo and what to fix.
+    url: https://plugins.homecore.io/status/index.html
+    about: The status page says what this site found in each registered repo and what to fix.

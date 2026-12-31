@@ -1,7 +1,7 @@
-name: Deploy the store to Pages
+name: Deploy the site to Pages
 
 # Builds the site from the index and serves public/ at
-# https://store.homecore.io (index.json, index.json.sig, pubkey.txt,
+# https://plugins.homecore.io (index.json, index.json.sig, pubkey.txt,
 # status.json, CNAME and the pages). Started by discover.yml and withdraw.yml
 # after they commit, by a person's push that changes what the site shows, and
 # by hand. If the index is right on main but not served, run this by hand.

@@ -69,8 +69,8 @@ jobs:
           COMMUNITY_STORE_SECRET_KEY: ${{ secrets.COMMUNITY_STORE_SECRET_KEY }}
         run: |
           set -euo pipefail
-          git config user.name  "homecore-community-store[bot]"
-          git config user.email "community-store@users.noreply.github.com"
+          git config user.name  "homecore-community-plugins[bot]"
+          git config user.email "community-plugins@users.noreply.github.com"
           verb="withdraw"; [ "$RESTORE" != "true" ] || verb="restore"
           [ "$REMOVE_ICON" != "true" ] || { verb="remove the icon of"; VERSION=""; }
           for attempt in 1 2 3 4 5; do
@@ -78,7 +78,7 @@ jobs:
             python scripts/sign.py public/index.json
             mkdir -p public/icons
             git add -A public/index.json public/index.json.sig public/icons
-            git commit -q -m "store: ${verb} ${PLUGIN_ID} ${VERSION}"
+            git commit -q -m "index: ${verb} ${PLUGIN_ID} ${VERSION}"
             if git push -q; then
               echo "changed=true" >> "$GITHUB_OUTPUT"
               exit 0

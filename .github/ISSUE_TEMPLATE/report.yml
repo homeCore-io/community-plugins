@@ -1,12 +1,12 @@
 name: Report a plugin
-description: Something is wrong with a plugin listed in the community store
+description: Something is wrong with a plugin listed in homeCore community plugins
 title: "Report: "
 labels: ["report"]
 body:
   - type: markdown
     attributes:
       value: |
-        Use this for a plugin that breaks the store's [rules](https://store.homecore.io/rules/index.html): it harms the people who install it, passes itself off as something it is not, or its listing is not honest.
+        Use this for a plugin that breaks this site's [rules](https://plugins.homecore.io/rules/index.html): it harms the people who install it, passes itself off as something it is not, or its listing is not honest.
 
         A plugin that simply has a bug belongs with its author: use the contact on the plugin's page.
 

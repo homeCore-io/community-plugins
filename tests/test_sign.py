@@ -34,12 +34,10 @@ class WithoutAKey(unittest.TestCase):
         self.assertIn("COMMUNITY_STORE_SECRET_KEY", r.stderr)
         self.assertFalse(os.path.exists(path + ".sig"))
 
-    def test_the_committed_pubkey_is_a_placeholder_that_cannot_pass_for_a_key(self):
+    def test_the_committed_pubkey_is_a_key(self):
+        import base64
         with open(os.path.join(ROOT, "public", "pubkey.txt"), encoding="utf-8") as f:
-            self.assertTrue(f.read().startswith("PLACEHOLDER"))
-        r = run(["--verify", os.path.join(ROOT, "public", "index.json")])
-        self.assertNotEqual(r.returncode, 0)
-        self.assertTrue("placeholder" in r.stderr or "cryptography" in r.stderr, r.stderr)
+            self.assertEqual(len(base64.b64decode(f.read().strip(), validate=True)), 32)
 
 
 @unittest.skipIf(Ed25519PrivateKey is None,

@@ -1,10 +1,10 @@
-# The private signing key is what makes a house accept this store. It lives
+# The private signing key is what makes a house accept this site. It lives
 # ONLY in the COMMUNITY_STORE_SECRET_KEY GitHub Actions secret, never on disk
 # in the repo.
 *.key
 *.pem
 *seed*
-community-store-signing-key*
+community-plugins-signing-key*
 __pycache__/
 
 # The site's pages are built from the index by pages.yml at every deploy

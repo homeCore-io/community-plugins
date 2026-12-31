@@ -90,8 +90,8 @@ jobs:
             echo "::error::The COMMUNITY_STORE_SECRET_KEY secret is not set, so the index cannot be signed and nothing was listed. Finish the first setup in the README (key, secret, pubkey.txt), then run this workflow again."
             exit 1
           fi
-          git config user.name  "homecore-community-store[bot]"
-          git config user.email "community-store@users.noreply.github.com"
+          git config user.name  "homecore-community-plugins[bot]"
+          git config user.email "community-plugins@users.noreply.github.com"
 
           # Put what was found into the index as it is now, sign, and push. If
           # someone else pushed in between (a withdrawal, a merged
@@ -110,7 +110,7 @@ jobs:
               echo "changed=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            git commit -q -m "store: list new releases"
+            git commit -q -m "index: list new releases"
             if git push -q; then
               echo "changed=true" >> "$GITHUB_OUTPUT"
               exit 0

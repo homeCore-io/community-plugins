@@ -1,22 +1,22 @@
-# Rules of the homeCore community store
+# Rules of the homeCore community plugins
 
-The community store is a list of plugins for homeCore, made and listed by
+homeCore community plugins is a list of plugins for homeCore, made and listed by
 their authors. homeCore hosts the list. It does not review, test or vouch for
 what is on it.
 
-## How the store works
+## How this site works
 
 - An author registers a plugin once, by pull request. A maintainer approves
   the listing, never the code.
 - After that, every release in the author's repo is listed by itself within
   the hour. There is no waiting period, because nothing is tested.
-- The store holds no packages. It lists where each one is on the author's
-  release page and its sha256, and signs the list with the store's own key.
+- This site holds no packages. It lists where each one is on the author's
+  release page and its sha256, and signs the list with this site's own key.
   homeCore checks the signature and the sha256 before it installs anything.
-- The store's signature says "this file is a release of the registered repo".
+- This site's signature says "this file is a release of the registered repo".
   It does not say the plugin is safe or that it works.
-- In homeCore the store is off until an admin turns it on in Settings,
-  Plugins, Stores. Plugins are installed from inside homeCore, not from the
+- In homeCore this site is off until an admin turns it on in Settings,
+  Plugins, Sources. Plugins are installed from inside homeCore, not from the
   site.
 
 ## What you are trusting
@@ -36,7 +36,7 @@ Read the source, or trust the author, before you install one.
   says which it is. An open source listing states its license and links to
   its code.
 - One listing per plugin. The id must be free: not in homeCore's own
-  registry, and not already in the store.
+  registry, and not already in this site.
 
 ## No passing off
 
@@ -72,7 +72,7 @@ A listing may show an icon its author provides.
 ## Reports
 
 Anyone can report a plugin with the "Report this plugin" button on its page,
-which opens an issue on the store's repo. Say what is wrong and how you know.
+which opens an issue on this site's repo. Say what is wrong and how you know.
 For something that should not be public yet, such as a security problem that
 is being exploited, use the repo's private security advisory instead.
 

@@ -1,11 +1,11 @@
 {
   "schema": "1",
-  "store": {
+  "source": {
     "id": "community",
-    "name": "homeCore community store",
-    "url": "https://store.homecore.io",
+    "name": "homeCore community plugins",
+    "url": "https://plugins.homecore.io",
     "description": "Plugins listed by their authors. homeCore does not review them.",
-    "rules": "https://store.homecore.io/rules/",
+    "rules": "https://plugins.homecore.io/rules/",
     "key_id": "community-1",
     "artifact_hosts": [
       "github.com"

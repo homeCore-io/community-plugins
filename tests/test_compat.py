@@ -1,6 +1,6 @@
-"""The store's index must read as a schema "1" index: what homeCore's reader
+"""This site's index must read as a schema "1" index: what homeCore's reader
 (core/crates/hc-api/src/registry.rs) and the official registry's index have,
-the store's index has too, in the same types. Everything else is added beside.
+this site's index has too, in the same types. Everything else is added beside.
 """
 import json
 import os
@@ -110,7 +110,7 @@ class Compatible(unittest.TestCase):
         self.assertEqual(set(entry) - {f[0] for f in PLUGIN},
                          {"repo", "repo_id", "publisher", "source", "license", "contact", "listed"})
         self.assertEqual(set(entry["versions"][0]) - {f[0] for f in VERSION}, {"published", "tag", "asks"})
-        self.assertEqual(set(self.index) - {"schema", "plugins", "interpreters", "engines"}, {"store"})
+        self.assertEqual(set(self.index) - {"schema", "plugins", "interpreters", "engines"}, {"source"})
 
     def test_a_reader_that_knows_nothing_of_withdrawn_cannot_install_one(self):
         withdraw.withdraw(self.index, SHELLY, "0.1.1", "It bricks dimmers on firmware 1.4.", "2027-01-03")
