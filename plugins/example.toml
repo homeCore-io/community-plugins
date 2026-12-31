@@ -1,7 +1,7 @@
 id          = "plugin.example"
 name        = "Example plugin"
 description = "Make-believe lights, to see how a community plugin is installed and contained."
-category    = "Other"
+category    = "Lighting"
 repo        = "homeCore-io/hc-example-plugin"
 source      = "open"
 license     = "MIT OR Apache-2.0"
