@@ -1,1 +1,1 @@
-PLACEHOLDER: run scripts/gen-key.sh and replace this whole file with the public key it prints
+YMDz4L1hf9aB4crLHeiU4guBIVx/Vvcv4eIiTCdKJ/g=
