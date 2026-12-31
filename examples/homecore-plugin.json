@@ -2,7 +2,7 @@
   "manifest": 1,
   "id": "plugin.shelly",
   "version": "0.1.0",
-  "min_core": "0.3.25",
+  "min_core": "0.3.26",
   "runtime": "native",
   "single_instance": false,
   "asks": { "devices": [], "listen": [] },

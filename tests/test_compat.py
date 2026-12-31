@@ -61,7 +61,7 @@ class Compatible(unittest.TestCase):
         with open(os.path.join(FIXTURES, "official-index.json"), encoding="utf-8") as f:
             self.official = json.load(f)
         s, gh = Store(self), FakeGitHub().add_repo(SHELLY_REPO).add_repo("solarfan/hc-enphase", repo_id=2)
-        gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", min_core="0.3.25")
+        gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", min_core="0.3.26")
         gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.1")
         data = b"py" * 200
         name = "plugin.enphase-1.0.3-python-cp313-manylinux_2_28-x86_64.tar.zst"

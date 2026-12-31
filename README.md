@@ -121,7 +121,7 @@ A reader that knows only the registry's fields reads it unchanged.
     { "id": "plugin.shelly", "name": "Shelly Dimmer", "description": "…",
       "category": "Lighting",
       "versions": [
-        { "version": "0.1.0", "min_core": "0.3.25",
+        { "version": "0.1.0", "min_core": "0.3.26",
           "published": "2026-12-28T10:00:00Z", "tag": "v0.1.0",
           "asks": { "devices": [], "listen": [] },
           "artifacts": [

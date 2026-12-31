@@ -60,7 +60,7 @@ def built(test, index, status=None, icons=None):
 
 def listed_index(test):
     s, gh = Store(test), FakeGitHub().add_repo(SHELLY_REPO).add_repo("solarfan/hc-enphase", repo_id=2)
-    gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", min_core="0.3.25")
+    gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", min_core="0.3.26")
     gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.1", asks={"devices": ["/dev/ttyUSB0"], "listen": [8765]})
     gh.release_plugin("solarfan/hc-enphase", "plugin.enphase", "1.0.3")
     _, status = s.run(gh)
@@ -82,7 +82,7 @@ class Site(unittest.TestCase):
             self.assertIn(text, browse)
         one = pages["plugin/shelly/index.html"]
         sha = store.plugin_entry(index, SHELLY)["versions"][0]["artifacts"][0]["sha256"]
-        for text in ("Not made or reviewed by homeCore.", "needs homeCore 0.3.25", sha, "github.com/dana/hc-shelly",
+        for text in ("Not made or reviewed by homeCore.", "needs homeCore 0.3.26", sha, "github.com/dana/hc-shelly",
                      "MIT", "plugin.shelly", "Dec 30, 2026", "/dev/ttyUSB0", "Listens on port 8765", "Report this plugin",
                      "https://github.com/homeCore-io/community-store/issues/new?template=report.yml&amp;title=Report%3A+plugin.shelly&amp;plugin=plugin.shelly"):
             self.assertIn(text, one)

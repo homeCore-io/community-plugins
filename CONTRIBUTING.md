@@ -52,7 +52,7 @@ The plugin's details come from `[package.metadata.homecore]` in `Cargo.toml`:
 [package.metadata.homecore]
 id       = "plugin.shelly"   # default: plugin.<binary name without hc->
 name     = "Shelly Dimmer"
-min_core = "0.3.25"          # the oldest homeCore it runs on
+min_core = "0.3.26"          # the oldest homeCore it runs on
 devices  = []                # device files it opens, such as "/dev/ttyUSB0"
 listen   = []                # TCP ports it listens on
 ```
@@ -65,7 +65,7 @@ Node.js and Python plugins, write the manifest in your own release job:
   "manifest": 1,
   "id": "plugin.shelly",
   "version": "0.1.0",
-  "min_core": "0.3.25",
+  "min_core": "0.3.26",
   "runtime": "native",
   "single_instance": false,
   "asks": { "devices": [], "listen": [] },

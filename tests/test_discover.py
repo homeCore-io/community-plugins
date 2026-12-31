@@ -22,7 +22,7 @@ def github():
 class HappyPath(unittest.TestCase):
     def test_a_release_is_listed_with_everything_homecore_and_the_site_need(self):
         s, gh = Store(self), github()
-        _, packages = gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", min_core="0.3.25",
+        _, packages = gh.release_plugin(SHELLY_REPO, SHELLY, "0.1.0", min_core="0.3.26",
                                         asks={"devices": ["/dev/ttyUSB0"], "listen": [8765]})
         _, status = s.run(gh)
 
@@ -39,7 +39,7 @@ class HappyPath(unittest.TestCase):
         )
         (v,) = entry["versions"]
         self.assertEqual(v["version"], "0.1.0")
-        self.assertEqual(v["min_core"], "0.3.25")
+        self.assertEqual(v["min_core"], "0.3.26")
         self.assertEqual(v["published"], "2026-12-28T10:00:00Z")
         self.assertEqual(v["tag"], "v0.1.0")
         self.assertEqual(v["asks"], {"devices": ["/dev/ttyUSB0"], "listen": [8765]})
