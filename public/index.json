@@ -10,8 +10,8 @@
     "artifact_hosts": [
       "github.com"
     ],
-    "serial": 4,
-    "generated": "2026-12-31T16:04:03Z"
+    "serial": 5,
+    "generated": "2026-12-31T17:06:53Z"
   },
   "plugins": [
     {
@@ -97,6 +97,126 @@
         "type": "image/svg+xml"
       },
       "icon_version": "0.1.1"
+    },
+    {
+      "id": "plugin.example-node",
+      "name": "Example plugin (Node.js)",
+      "description": "Make-believe lights, to see how a Node.js community plugin is installed and contained.",
+      "category": "Lighting",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "min_core": "0.3.26",
+          "published": "2026-12-31T17:02:48Z",
+          "tag": "v0.1.0",
+          "asks": {
+            "devices": [],
+            "listen": []
+          },
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "aarch64",
+              "url": "https://github.com/homeCore-io/hc-example-plugin-node/releases/download/v0.1.0/plugin.example-node-0.1.0-node-node24-glibc_2_28.tar.zst",
+              "sha256": "9c6714581e66f2fbb35fa3a6fdaba7292346b6cf4747f56c22817280b815db73",
+              "key_id": "community-1",
+              "size": 1221545,
+              "runtime": "node",
+              "abi": "node24-glibc_2_28"
+            },
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/hc-example-plugin-node/releases/download/v0.1.0/plugin.example-node-0.1.0-node-node24-glibc_2_28.tar.zst",
+              "sha256": "9c6714581e66f2fbb35fa3a6fdaba7292346b6cf4747f56c22817280b815db73",
+              "key_id": "community-1",
+              "size": 1221545,
+              "runtime": "node",
+              "abi": "node24-glibc_2_28"
+            }
+          ]
+        }
+      ],
+      "repo": "homeCore-io/hc-example-plugin-node",
+      "repo_id": 1519723982,
+      "publisher": "community:homecore-io/hc-example-plugin-node",
+      "source": "open",
+      "license": "MIT OR Apache-2.0",
+      "contact": "https://github.com/homeCore-io/hc-example-plugin-node/issues",
+      "listed": "2026-12-31",
+      "icon": {
+        "path": "icons/plugin.example-node.svg",
+        "sha256": "bca333f8eb1896e70d8b132453b6fed3a61a6b82881598f001bb4f19ae03fd59",
+        "size": 311,
+        "type": "image/svg+xml"
+      },
+      "icon_dark": {
+        "path": "icons/plugin.example-node-dark.svg",
+        "sha256": "11e9434ecdbeb1e14070423b9840bbfa096b3ab5b2154d63d070aaa65e1f965f",
+        "size": 311,
+        "type": "image/svg+xml"
+      },
+      "icon_version": "0.1.0"
+    },
+    {
+      "id": "plugin.example-python",
+      "name": "Example plugin (Python)",
+      "description": "Make-believe lights, to see how a Python community plugin is installed and contained.",
+      "category": "Lighting",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "min_core": "0.3.26",
+          "published": "2026-12-31T17:03:04Z",
+          "tag": "v0.1.0",
+          "asks": {
+            "devices": [],
+            "listen": []
+          },
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "aarch64",
+              "url": "https://github.com/homeCore-io/hc-example-plugin-python/releases/download/v0.1.0/plugin.example-python-0.1.0-python-cp315-manylinux_2_28-aarch64.tar.zst",
+              "sha256": "d9eba462c6f1e7cc3b5d6a613458171df856cb07263b652b92fdc026e28c3bb9",
+              "key_id": "community-1",
+              "size": 738516,
+              "runtime": "python",
+              "abi": "cp315-manylinux_2_28"
+            },
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/hc-example-plugin-python/releases/download/v0.1.0/plugin.example-python-0.1.0-python-cp315-manylinux_2_28-x86_64.tar.zst",
+              "sha256": "c39b8dd53e43fceab4afe96ab169ccb566ddf2f7578af91cc1161421ab06bf7c",
+              "key_id": "community-1",
+              "size": 740405,
+              "runtime": "python",
+              "abi": "cp315-manylinux_2_28"
+            }
+          ]
+        }
+      ],
+      "repo": "homeCore-io/hc-example-plugin-python",
+      "repo_id": 1519724116,
+      "publisher": "community:homecore-io/hc-example-plugin-python",
+      "source": "open",
+      "license": "MIT OR Apache-2.0",
+      "contact": "https://github.com/homeCore-io/hc-example-plugin-python/issues",
+      "listed": "2026-12-31",
+      "icon": {
+        "path": "icons/plugin.example-python.svg",
+        "sha256": "bca333f8eb1896e70d8b132453b6fed3a61a6b82881598f001bb4f19ae03fd59",
+        "size": 311,
+        "type": "image/svg+xml"
+      },
+      "icon_dark": {
+        "path": "icons/plugin.example-python-dark.svg",
+        "sha256": "11e9434ecdbeb1e14070423b9840bbfa096b3ab5b2154d63d070aaa65e1f965f",
+        "size": 311,
+        "type": "image/svg+xml"
+      },
+      "icon_version": "0.1.0"
     }
   ]
 }
