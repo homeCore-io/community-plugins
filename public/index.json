@@ -10,8 +10,8 @@
     "artifact_hosts": [
       "github.com"
     ],
-    "serial": 5,
-    "generated": "2026-12-31T17:06:53Z"
+    "serial": 6,
+    "generated": "2026-12-31T19:21:35Z"
   },
   "plugins": [
     {
@@ -195,6 +195,38 @@
               "abi": "cp315-manylinux_2_28"
             }
           ]
+        },
+        {
+          "version": "0.1.1",
+          "min_core": "0.3.26",
+          "published": "2026-12-31T19:20:31Z",
+          "tag": "v0.1.1",
+          "asks": {
+            "devices": [],
+            "listen": []
+          },
+          "artifacts": [
+            {
+              "os": "linux",
+              "arch": "aarch64",
+              "url": "https://github.com/homeCore-io/hc-example-plugin-python/releases/download/v0.1.1/plugin.example-python-0.1.1-python-cp315-manylinux_2_28-aarch64.tar.zst",
+              "sha256": "fb45260d5b9a63f834d421ed390c0d90300de6a91c9e06d9ff4f1b8268748392",
+              "key_id": "community-1",
+              "size": 741786,
+              "runtime": "python",
+              "abi": "cp315-manylinux_2_28"
+            },
+            {
+              "os": "linux",
+              "arch": "x86_64",
+              "url": "https://github.com/homeCore-io/hc-example-plugin-python/releases/download/v0.1.1/plugin.example-python-0.1.1-python-cp315-manylinux_2_28-x86_64.tar.zst",
+              "sha256": "b04e73d4a121eb9cdf0334c5ef6023d4a16d005f47160afaa5878da29f8dc5b9",
+              "key_id": "community-1",
+              "size": 741693,
+              "runtime": "python",
+              "abi": "cp315-manylinux_2_28"
+            }
+          ]
         }
       ],
       "repo": "homeCore-io/hc-example-plugin-python",
@@ -216,7 +248,7 @@
         "size": 311,
         "type": "image/svg+xml"
       },
-      "icon_version": "0.1.0"
+      "icon_version": "0.1.1"
     }
   ]
 }
