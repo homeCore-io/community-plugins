@@ -1,0 +1,8 @@
+id          = "plugin.example-python"
+name        = "Example plugin (Python)"
+description = "Make-believe lights, to see how a Python community plugin is installed and contained."
+category    = "Lighting"
+repo        = "homeCore-io/hc-example-plugin-python"
+source      = "open"
+license     = "MIT OR Apache-2.0"
+contact     = "https://github.com/homeCore-io/hc-example-plugin-python/issues"
